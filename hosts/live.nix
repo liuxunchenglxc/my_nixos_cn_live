@@ -1,4 +1,4 @@
-{ config, pkgs, modulesPath, inputs, ... }:
+{ config, lib, pkgs, modulesPath, inputs, ... }:
 {
   imports = [
     # The official minimal installation CD imports installation-device.nix,
@@ -40,8 +40,14 @@
     makeEfiBootable = true;
     makeUsbBootable = true;
     volumeID = "NIXOSCN";
-    isoName = "nixos-cn-live-${config.system.nixos.label}-${pkgs.stdenv.hostPlatform.system}.iso";
   };
+
+  # Since NixOS 25.05, isoImage.isoName is a renamed compatibility option.
+  # The ISO builder itself derives its output name from image.baseName, so set
+  # that option directly. This also makes the hardware variant explicit.
+  image.baseName = lib.mkForce (
+    "nixos-cn-live-${if config.nixosCn.hardware.asus.enable then "rog" else "generic"}-${config.system.nixos.label}-${pkgs.stdenv.hostPlatform.system}"
+  );
 
   # NixOS configuration state version: keep fixed after the first build.
   system.stateVersion = "26.05";

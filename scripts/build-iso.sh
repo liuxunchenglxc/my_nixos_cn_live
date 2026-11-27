@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-variant="${1:-generic}"
+variant="${1:-rog}"
 case "$variant" in
   generic) target="iso" ;;
   rog) target="iso-rog" ;;

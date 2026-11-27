@@ -22,7 +22,7 @@ lsblk -o NAME,SIZE,MODEL,TYPE,MOUNTPOINTS
 lspci -nn | grep -E 'VGA|3D|Display'
 ```
 
-ROG 镜像额外运行：
+默认 ROG 镜像额外运行：
 
 ```bash
 systemctl status asusd

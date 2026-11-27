@@ -6,6 +6,8 @@
 
 > 当前仓库是完整的项目配置和 CI 构建定义，但本次交付环境没有 Nix CLI / 外网，故没有在这里实际执行 NixOS ISO 构建，也没有伪称已经通过真实构建测试。第一次 GitHub Actions 构建是必要的 Nix 求值与构建验证。
 
+项目自身的配置、脚本与工作流采用 GNU AGPL-3.0；随 Live ISO 分发的第三方软件和词库仍分别适用其上游许可证，尤其 `rime-moegirl` 词库受 CC BY-NC-SA 3.0 限制。详见 `LICENSE` 与 `docs/THIRD-PARTY-NOTICES.md`。
+
 ## 功能清单
 
 ### 系统与部署
@@ -14,6 +16,7 @@
 - GitHub Actions 构建 x86_64-linux ISO。
 - 通用镜像 `iso`。
 - ASUS/ROG 选配镜像 `iso-rog`，额外启用 `asusd`，并关闭与它有平台电源配置竞争的 `power-profiles-daemon`。
+- 默认构建 ROG 版本；可在手动运行 Actions 时选择 `generic`。
 - 使用官方 `installation-cd-minimal.nix` Live CD 模块；当前 Nixpkgs 的安装介质配置会通过 `installation-device.nix` 间接导入 `channel.nix`，因此不重复导入。
 - 将仓库源文件复制进 ISO 的 `/etc/nixos-cn-live`，便于离线查看。
 - 国内 Nix Binary Cache 优先，官方缓存作为回退；Noctalia 使用上游指定 Cachix。
@@ -55,8 +58,10 @@
 
 | 镜像 | 适用范围 | 额外内容 |
 |---|---|---|
+| `rog`（默认） | ASUS ROG / 部分 ASUS 笔记本 | 在通用功能上启用 `services.asusd`，使用 latest NixOS kernel package |
 | `generic` | 通用 x86_64 PC / 笔记本 | Niri 桌面、中文、网络、音频、维护工具 |
-| `rog` | ASUS ROG / 部分 ASUS 笔记本 | 在通用功能上启用 `services.asusd`，使用 latest NixOS kernel package |
+
+ISO 文件名采用 `nixos-cn-live-<variant>-<nixos-label>-<architecture>.iso`，例如 `nixos-cn-live-rog-26.11.20261121.2786a2a-x86_64-linux.iso`。文件名直接区分 ROG 与通用版，不再使用容易混淆的 `nixos-minimal` 名称。
 
 **ROG 镜像不会猜测 RTX 4060 的 PCI Bus ID，也不会擅自启用 NVIDIA 专有驱动或 PRIME。** 不同 Zephyrus 子型号、BIOS 和 PCI 拓扑可能不同。先在目标机器读取 `lspci -nn`，再按 NixOS NVIDIA 文档补充 PRIME bus ID 和驱动选项。Live ISO 的启动成功也不代表 NVIDIA 独显已完成加速配置。
 
@@ -66,11 +71,12 @@
 2. 解压本项目 ZIP，将文件提交到仓库根目录，默认分支设为 `main`。
 3. 打开仓库的 **Actions** 标签页，启用 Actions。
 4. 选择 **Build NixOS CN Live ISO**，点击 **Run workflow**。
-5. 选择 `generic` 或 `rog`，运行工作流。
-6. 构建完成后，在该次 workflow run 的 **Artifacts** 区域下载 `nixos-cn-live-...zip`。
-7. 解压后可见 ISO、`SHA256SUMS`、`flake.lock`、构建信息和 README。
+5. 手动运行时默认选择 `rog`；需要通用镜像时再切换为 `generic`。
+6. 构建完成后，在该次 workflow run 的 **Artifacts** 区域会看到两个独立项目：
+   - `nixos-cn-live-<variant>-...iso`：单独上传的原始 ISO 文件，直接下载即可，不需要解压额外 ZIP。
+   - `nixos-cn-live-<variant>-metadata-....zip`：包含 `BUILD-INFO.txt`、`SHA256SUMS`，以及带有 `flake.lock`、LICENSE、README、完整配置模块、脚本和 Actions 工作流的构建源代码快照。
 
-推送到 `main` 会默认构建 `generic` 镜像。创建 `v*` 标签也会构建 `generic`；如果 ISO 文件不超过约 1.9 GB，工作流还会尝试发布 GitHub Release。更大的 ISO 仍会作为 Actions Artifact 上传，避免 Release 单文件大小限制造成整条流水线失败。
+ISO 内部的 Nix Store 使用 SquashFS 压缩；Actions 使用 `actions/upload-artifact@v7.0.2`，并对 ISO 设置 `archive: false`，让 Artifact 直接保存原始 ISO，不再套一层 ZIP（单文件直传能力从该 Action 的 v7 开始提供）。除 ISO 外的构建资料和完整源代码快照单独打成一个 ZIP，再以单文件直传方式上传。推送到 `main`、Pull Request 和创建 `v*` 标签时均默认构建 `rog`。如需通用镜像，可在手动运行工作流时选择 `generic`。版本标签还会尝试发布 Release；如果 ISO 超过约 1.9 GB，则只发布元数据 ZIP，原始 ISO 仍保留在 Actions Artifacts。
 
 ### 第一次构建后的重要步骤：保存 flake.lock
 
@@ -83,18 +89,21 @@ ZIP 未附带 `flake.lock`，因为 lock 文件必须由 Nix 根据实际解析�
 在已安装 Nix、支持 Flakes 的 Linux 环境中：
 
 ```bash
-# 通用镜像
-./scripts/build-iso.sh generic
+# 默认构建 ASUS/ROG 选配镜像
+./scripts/build-iso.sh
 
-# ASUS/ROG 选配镜像
-./scripts/build-iso.sh rog
+# 如需通用镜像
+./scripts/build-iso.sh generic
 ```
 
-构建产物在 `result/iso/`。也可以直接运行：
+构建产物在 `result/iso/`，名称以 `nixos-cn-live-rog-` 或 `nixos-cn-live-generic-` 开头。也可以直接运行：
 
 ```bash
+# 默认输出 ROG 镜像
+nix build .# -L
+
+# 显式选择通用镜像
 nix build .#iso -L
-nix build .#iso-rog -L
 ```
 
 首次使用会自动生成 `flake.lock`。如需可重复构建，请提交它。
@@ -161,3 +170,8 @@ Live ISO 默认包含 `rime-moegirl`。Nixpkgs 在当前锁定版本的包元数
 本项目面向 x86_64-linux。Nixpkgs `nixos-unstable`、Noctalia `cachix` 分支和部分包的接口会变化；仓库刻意选用上游公开文档所示的模块/API，但仍需要依赖实际的 `flake.lock` 和 CI 构建验证。第一次运行若有包属性或模块选项变化，应根据 Actions 日志与上游文档修正，而不是盲目替换为猜测的选项。
 
 当前默认 Rime 方案是雾凇全拼，另附小鹤双拼。若需要的是“小鹤音形”（包含形码/辅码编码规则），应另行集成完整方案；不要把双拼方案误称为音形。
+
+
+## Build caches: GitHub Actions vs Live CD
+
+GitHub-hosted Actions use upstream binary caches; the generated Live system uses domestic mirrors with upstream fallbacks. See [docs/BUILD-CACHES.md](docs/BUILD-CACHES.md) for the separation and verification commands.

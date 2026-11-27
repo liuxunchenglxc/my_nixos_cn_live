@@ -5,10 +5,12 @@
     # Noctalia documents this cache and key. Its own flake input intentionally
     # does NOT follow the root nixpkgs input; doing so changes derivation hashes
     # and can cause cache misses.
+    # This is consumed by the machine running Nix (GitHub Actions during CI),
+    # not written into the generated Live system. Keep CI on overseas caches.
+    # The Live system's domestic mirrors are configured separately in
+    # modules/core/base.nix via nix.settings.substituters.
     extra-substituters = [
       "https://noctalia.cachix.org"
-      "https://mirrors.cernet.edu.cn/nix-channels/store"
-      "https://mirrors.ustc.edu.cn/nix-channels/store"
     ];
     extra-trusted-public-keys = [
       "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
@@ -62,7 +64,7 @@
       packages.${system} = {
         iso = self.nixosConfigurations.cnLive.config.system.build.isoImage;
         iso-rog = self.nixosConfigurations.cnLiveRog.config.system.build.isoImage;
-        default = self.nixosConfigurations.cnLive.config.system.build.isoImage;
+        default = self.nixosConfigurations.cnLiveRog.config.system.build.isoImage;
       };
     };
 }

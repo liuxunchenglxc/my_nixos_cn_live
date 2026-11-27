@@ -12,7 +12,7 @@ name: Build NixOS CN Live ISO
         description: "Choose the Live ISO variant"
         required: true
         type: choice
-        default: generic
+        default: rog
         options:
           - generic
           - rog
@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   build:
-    name: Build ${{ github.event_name == 'workflow_dispatch' && inputs.variant || 'generic' }} ISO
+    name: Build ${{ inputs.variant || 'rog' }} ISO
     runs-on: ubuntu-latest
     timeout-minutes: 360
     permissions:
@@ -39,6 +39,10 @@ jobs:
           extra_nix_config: |
             experimental-features = nix-command flakes
             accept-flake-config = true
+            # GitHub-hosted runners use upstream/overseas binary caches.
+            # Domestic mirrors are configured in the generated Live OS only.
+            substituters = https://cache.nixos.org https://noctalia.cachix.org
+            trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4=
             max-jobs = auto
             cores = 0
 
@@ -64,7 +68,8 @@ jobs:
           if [[ "$EVENT_NAME" == "workflow_dispatch" && -n "$DISPATCH_VARIANT" ]]; then
             variant="$DISPATCH_VARIANT"
           else
-            variant="generic"
+            # Push, pull_request and tag builds default to the ROG image too.
+            variant="rog"
           fi
           case "$variant" in
             generic) target="iso"; config="cnLive" ;;
@@ -82,8 +87,11 @@ jobs:
       - name: Validate Niri configuration
         run: nix build .#checks.x86_64-linux.niri-config -L
 
-      - name: Build ISO
+      - name: Build ISO and prepare separate deliverables
+        id: package
         shell: bash
+        env:
+          VARIANT: ${{ steps.variant.outputs.variant }}
         run: |
           set -euo pipefail
           nix build ".#${{ steps.variant.outputs.target }}" --show-trace -L --out-link result
@@ -94,47 +102,110 @@ jobs:
             find -L result -maxdepth 3 -type f -print >&2
             exit 1
           fi
-          mkdir -p dist
-          cp "${images[0]}" "dist/"
-          cp flake.lock dist/flake.lock
-          cp README.md dist/README.md
-          (cd dist && sha256sum ./*.iso > SHA256SUMS)
-          printf 'Variant: %s\n' '${{ steps.variant.outputs.variant }}' > dist/BUILD-INFO.txt
-          printf 'Commit: %s\n' "$GITHUB_SHA" >> dist/BUILD-INFO.txt
-          printf 'Built: %s\n' "$(date -u +%FT%TZ)" >> dist/BUILD-INFO.txt
-          du -h dist/*
 
-      - name: Upload ISO, checksum and lock file
-        uses: actions/upload-artifact@v4
+          iso_name="$(basename "${images[0]}")"
+          expected_prefix="nixos-cn-live-${VARIANT}-"
+          if [[ "$iso_name" != "$expected_prefix"*.iso ]]; then
+            echo "Unexpected ISO filename: $iso_name (expected prefix: $expected_prefix)" >&2
+            exit 1
+          fi
+
+          mkdir -p dist/iso dist/metadata/source
+          iso_path="dist/iso/$iso_name"
+          cp "${images[0]}" "$iso_path"
+
+          # Bundle the exact source snapshot and lock file separately from the
+          # raw ISO. This keeps the non-ISO build material reproducible/offline.
+          tar \
+            --exclude='./.git' \
+            --exclude='./result' \
+            --exclude='./dist' \
+            --exclude='./.direnv' \
+            -cf - . | tar -xf - -C dist/metadata/source
+          (cd dist/iso && sha256sum "$iso_name" > ../metadata/SHA256SUMS)
+
+          iso_sha256="$(sha256sum "$iso_path" | awk '{print $1}')"
+          {
+            printf 'Variant: %s\n' "$VARIANT"
+            printf 'ISO: %s\n' "$iso_name"
+            printf 'SHA256: %s\n' "$iso_sha256"
+            printf 'Commit: %s\n' "$GITHUB_SHA"
+            printf 'Built: %s\n' "$(date -u +%FT%TZ)"
+          } > dist/metadata/BUILD-INFO.txt
+
+          metadata_name="nixos-cn-live-${VARIANT}-metadata-${GITHUB_SHA:0:12}.zip"
+          python3 - "$metadata_name" <<'PYZIP'
+          from pathlib import Path
+          from zipfile import ZIP_DEFLATED, ZipFile
+          import sys
+
+          output = Path("dist") / sys.argv[1]
+          source = Path("dist/metadata")
+          with ZipFile(output, "w", compression=ZIP_DEFLATED, compresslevel=6) as archive:
+              for item in sorted(source.rglob("*")):
+                  if item.is_file():
+                      archive.write(item, item.relative_to(source))
+          print(f"Created {output} ({output.stat().st_size} bytes)")
+          PYZIP
+
+          echo "iso_path=$iso_path" >> "$GITHUB_OUTPUT"
+          echo "iso_name=$iso_name" >> "$GITHUB_OUTPUT"
+          echo "metadata_path=dist/$metadata_name" >> "$GITHUB_OUTPUT"
+          echo "metadata_name=$metadata_name" >> "$GITHUB_OUTPUT"
+          du -h "$iso_path" "dist/$metadata_name"
+
+      # upload-artifact's archive:false stores a single file as-is. The ISO is
+      # already internally compressed (SquashFS); do not wrap it in another ZIP.
+      - name: Upload raw ISO as a standalone artifact
+        uses: actions/upload-artifact@v7.0.2
         with:
-          name: nixos-cn-live-${{ steps.variant.outputs.variant }}-${{ github.sha }}
-          path: dist/
+          path: ${{ steps.package.outputs.iso_path }}
+          archive: false
           if-no-files-found: error
-          compression-level: 0
+          retention-days: 30
+
+      # Metadata is deliberately a separate ZIP so the ISO can be downloaded
+      # directly without extracting a ZIP containing a multi-GB image.
+      - name: Upload metadata ZIP as a separate artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          path: ${{ steps.package.outputs.metadata_path }}
+          archive: false
+          if-no-files-found: error
           retention-days: 30
 
       - name: Upload resolved flake.lock when a later build step fails
         if: failure() && hashFiles('flake.lock') != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: nixos-cn-live-flake-lock-${{ github.run_id }}
           path: flake.lock
           if-no-files-found: ignore
           retention-days: 30
 
-      - name: Publish GitHub Release for version tags (if asset size is supported)
+      - name: Publish GitHub Release for version tags
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
+          ISO_PATH: ${{ steps.package.outputs.iso_path }}
+          METADATA_PATH: ${{ steps.package.outputs.metadata_path }}
         shell: bash
         run: |
           set -euo pipefail
-          iso_file=(dist/*.iso)
-          size=$(stat -c '%s' "${iso_file[0]}")
-          # GitHub Release assets have a per-file size ceiling; large desktop
-          # images remain available as Actions artifacts even when this is skipped.
-          if (( size > 1900000000 )); then
-            echo "ISO is larger than 1.9 GB; skipping Release upload. Download the Actions artifact instead."
-            exit 0
+          iso_size=$(stat -c '%s' "$ISO_PATH")
+          release_assets=("$METADATA_PATH")
+          # GitHub Release assets have a per-file size ceiling. Keep the ISO in
+          # Actions Artifacts regardless; upload it to Releases when supported.
+          if (( iso_size <= 1900000000 )); then
+            release_assets+=("$ISO_PATH")
+          else
+            echo "ISO is larger than 1.9 GB; publishing metadata only. The raw ISO remains in Actions Artifacts."
           fi
-          gh release create "$GITHUB_REF_NAME" dist/* --title "NixOS CN Live $GITHUB_REF_NAME" --notes "Automated NixOS CN Live build. Verify the ISO with SHA256SUMS."
+
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${release_assets[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${release_assets[@]}" \
+              --title "NixOS CN Live $GITHUB_REF_NAME" \
+              --notes "Automated NixOS CN Live build. The ISO is published as a standalone asset; metadata and SHA256 are in the metadata ZIP."
+          fi

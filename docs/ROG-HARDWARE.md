@@ -1,6 +1,6 @@
 # ASUS ROG / Zephyrus 硬件说明
 
-`iso-rog` 只是通用 Live 镜像 + ASUS `asusd` 控制模块，不代表为某一台 ROG 自动配置好了全部 GPU 功能。
+ROG 版只是通用 Live 镜像 + ASUS `asusd` 控制模块，不代表为某一台 ROG 自动配置好了全部 GPU 功能。
 
 ## 已启用内容
 

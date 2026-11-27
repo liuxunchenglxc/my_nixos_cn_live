@@ -1,5 +1,10 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 {
+  # rime-moegirl contains Moegirl Wiki data under CC BY-NC-SA 3.0.
+  # Allow only this specifically reviewed package; do not enable all unfree packages.
+  nixpkgs.config.allowUnfreePredicate = pkg:
+    builtins.elem (lib.getName pkg) [ "rime-moegirl" ];
+
   i18n.inputMethod = {
     enable = true;
     type = "fcitx5";
@@ -8,7 +13,7 @@
       addons = with pkgs; [
         fcitx5-gtk
         (fcitx5-rime.override {
-          rimeDataPkgs = [ rime-ice rime-moegirl rime-zhwiki ];
+          rimeDataPkgs = [ rime-ice rime-zhwiki rime-moegirl ];
         })
       ];
     };

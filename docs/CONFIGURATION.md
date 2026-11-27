@@ -47,7 +47,8 @@ Noctalia 已经提供面板、通知和启动器。再启动 Waybar、Mako 或�
 | Fcitx5 图形配置工具 | NixOS `i18n.inputMethod` 模块提供的 `qt6Packages.fcitx5-with-addons` | 当前 Nixpkgs 的 Fcitx5 模块默认将 Qt 6 配置工具集成进 `fcitx5-with-addons`；不再单独引用已移除的旧属性名 |
 | fcitx5-rime | `modules/chinese/fcitx5.nix` | Rime 引擎 |
 | Rime Ice | `modules/chinese/fcitx5.nix`, `home/default.nix` | 雾凇全拼为默认方案；小鹤双拼作为可切换方案 |
-| 萌娘百科/中文维基数据包 | `modules/chinese/fcitx5.nix` | 扩展专有名词和中文词条 |
+| 中文维基数据包 | `modules/chinese/fcitx5.nix` | 扩展中文词条；采用 FDL 1.3+ / CC-BY-SA 4.0 授权 |
+| 萌娘百科数据包 | `modules/chinese/fcitx5.nix` | 词条数据受 CC BY-NC-SA 3.0 约束；只对 `rime-moegirl` 单包放行 Nixpkgs unfree 检查 |
 | Fcitx5 profile | `home/default.nix` | 默认输入法设为 Rime，同时保留 US 键盘 |
 | Noto CJK Sans/Serif | `modules/core/fonts.nix` | 中文界面和文档 |
 | Noto Color Emoji | `modules/core/fonts.nix` | Emoji 字形 |
@@ -68,6 +69,8 @@ Rime schema 区分如下：
 - `rime_ice`：雾凇拼音全拼，本项目默认使用。
 - `double_pinyin_flypy`：雾凇拼音提供的小鹤双拼，可在 Fcitx5 方案切换中选择。
 - 小鹤音形：不是小鹤双拼的别名；若需要完整形码/辅码输入，应单独集成其 schema、词库和所需脚本。本项目默认不宣称包含该方案。
+
+本项目包含 `rime-moegirl`。在当前锁定的 Nixpkgs 中，该包元数据同时声明 MIT（打包/转换工具）和 CC BY-NC-SA 3.0（萌娘百科词条数据），因此 Nixpkgs 将它标记为 unfree。项目在 `modules/chinese/fcitx5.nix` 中使用 `nixpkgs.config.allowUnfreePredicate` 仅放行 `rime-moegirl`，没有全局开启 `allowUnfree`。请遵守署名、非商业和相同方式共享条件；该词库不得用于商业发行。完整说明见 `docs/THIRD-PARTY-NOTICES.md`。
 
 ## 4. 网络、音频和外设
 

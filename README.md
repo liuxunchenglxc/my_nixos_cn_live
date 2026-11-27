@@ -32,9 +32,10 @@
 
 - `zh_CN.UTF-8`，同时保留 `en_US.UTF-8`。
 - Fcitx5 Wayland frontend；图形配置工具由当前 NixOS Fcitx5 模块生成的 `qt6Packages.fcitx5-with-addons` 提供（不单独引用已移除的 `fcitx5-configtool` 旧属性名）。
-- Fcitx5 Rime，预置 Rime Ice、萌娘百科和中文维基数据包。
+- Fcitx5 Rime，预置 Rime Ice、中文维基和萌娘百科词库；萌娘百科词库采用 CC BY-NC-SA 3.0，项目仅对 `rime-moegirl` 单独放行 Nixpkgs 的 unfree 检查。
 - 默认 Rime schema 为雾凇全拼 `rime_ice`，并额外提供 `double_pinyin_flypy`（小鹤双拼）供切换。
 - **小鹤双拼不等于小鹤音形**：本镜像不声称预装了完整的小鹤音形形码/辅码方案；需要该方案时应单独选定并集成对应 Rime schema 与词库。
+- `rime-moegirl` 在 Nixpkgs 中被标记为 unfree，因为其中的萌娘百科数据采用 CC BY-NC-SA 3.0。项目通过 `allowUnfreePredicate` 仅允许 `rime-moegirl` 这一包，不全局开启 `allowUnfree`；使用、修改或再分发该词库时必须遵守非商业、署名和相同方式共享条款。详见 `docs/THIRD-PARTY-NOTICES.md`。
 - Noto CJK Sans/Serif、Noto Color Emoji、JetBrainsMono Nerd Font。
 - Wayland 环境变量按 Fcitx5/Niri 社区配置方式设置；不全局强制 `GTK_IM_MODULE=fcitx`，避免影响原生 text-input-v3 应用。
 - Niri 启动时启动 Fcitx5、文本/图片剪贴板监听与 Swayidle；15 分钟无操作或系统休眠前锁屏。
@@ -143,11 +144,17 @@ home/niri/config.kdl           Niri 键位与启动项
 ## 修改建议
 
 - 更改时区：`modules/core/locale.nix`。
-- 更换/追加 Rime 词库：`modules/chinese/fcitx5.nix`；切换默认方案：`home/default.nix` 中的 `schema_list`。
+- 更换/追加 Rime 词库：`modules/chinese/fcitx5.nix`；`rime-moegirl` 仅通过包级 `allowUnfreePredicate` 放行，使用和再分发受 CC BY-NC-SA 3.0 约束；切换默认方案：`home/default.nix` 中的 `schema_list`。
 - Niri 快捷键和启动项：`home/niri/config.kdl`。
 - Noctalia 主题和设置：`home/default.nix` 中 `programs.noctalia.settings`，具体键名以当前 Noctalia 文档/版本为准。
 - 自定义订阅：启动后在 Clash Verge Rev UI 导入，不应写入仓库。
 - NVIDIA：新增独立模块，在确认设备 PCI IDs 和驱动支持后再启用。
+
+## 第三方词库授权
+
+Live ISO 默认包含 `rime-moegirl`。Nixpkgs 在当前锁定版本的包元数据中为它声明了两项授权：MIT（打包/转换工具）以及 CC BY-NC-SA 3.0（萌娘百科词条数据）。本项目没有将整套 Nixpkgs 的 unfree 检查关闭，而是只通过 `nixpkgs.config.allowUnfreePredicate` 对 `rime-moegirl` 单独放行。
+
+萌娘百科数据的使用和再分发须遵守 CC BY-NC-SA 3.0：署名、非商业使用，并在分享基于该材料制作的改编材料时采用相同或兼容的许可。公开提供免费 ISO 不等于自动取得商业使用权；请勿将包含该词库的镜像用于商业发行、付费产品或其他不符合该许可证“非商业”定义的用途。许可证详情及上游来源见 [`docs/THIRD-PARTY-NOTICES.md`](docs/THIRD-PARTY-NOTICES.md)。这不是法律意见；有商业用途需求时应移除该词库或另行取得授权。
 
 ## 重要限制
 

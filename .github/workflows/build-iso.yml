@@ -1,0 +1,140 @@
+name: Build NixOS CN Live ISO
+
+"on":
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "Choose the Live ISO variant"
+        required: true
+        type: choice
+        default: generic
+        options:
+          - generic
+          - rog
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ github.event_name == 'workflow_dispatch' && inputs.variant || 'generic' }} ISO
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+            max-jobs = auto
+            cores = 0
+
+      - name: Show build environment and create/update lock file
+        shell: bash
+        run: |
+          set -euo pipefail
+          nix --version
+          nix flake lock
+          # Add the generated lock to the Git index so the flake source snapshot
+          # embedded in the ISO also sees it during this first lockless build.
+          git add flake.lock
+          echo "Flake lock generated/updated. Commit the uploaded flake.lock to pin inputs."
+
+      - name: Select image variant
+        id: variant
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_VARIANT: ${{ inputs.variant }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && -n "$DISPATCH_VARIANT" ]]; then
+            variant="$DISPATCH_VARIANT"
+          else
+            variant="generic"
+          fi
+          case "$variant" in
+            generic) target="iso"; config="cnLive" ;;
+            rog) target="iso-rog"; config="cnLiveRog" ;;
+            *) echo "Unsupported variant: $variant" >&2; exit 2 ;;
+          esac
+          echo "variant=$variant" >> "$GITHUB_OUTPUT"
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+          echo "config=$config" >> "$GITHUB_OUTPUT"
+
+      - name: Evaluate NixOS configuration
+        run: |
+          nix eval --raw ".#nixosConfigurations.${{ steps.variant.outputs.config }}.config.system.build.isoImage.drvPath"
+
+      - name: Validate Niri configuration
+        run: nix build .#checks.x86_64-linux.niri-config -L
+
+      - name: Build ISO
+        shell: bash
+        run: |
+          set -euo pipefail
+          nix build ".#${{ steps.variant.outputs.target }}" --show-trace -L --out-link result
+          test -d result/iso
+          mapfile -t images < <(find -L result/iso -maxdepth 1 -type f -name '*.iso' -print)
+          if [[ ${#images[@]} -ne 1 ]]; then
+            printf 'Expected exactly one ISO, found %s\n' "${#images[@]}" >&2
+            find -L result -maxdepth 3 -type f -print >&2
+            exit 1
+          fi
+          mkdir -p dist
+          cp "${images[0]}" "dist/"
+          cp flake.lock dist/flake.lock
+          cp README.md dist/README.md
+          (cd dist && sha256sum ./*.iso > SHA256SUMS)
+          printf 'Variant: %s\n' '${{ steps.variant.outputs.variant }}' > dist/BUILD-INFO.txt
+          printf 'Commit: %s\n' "$GITHUB_SHA" >> dist/BUILD-INFO.txt
+          printf 'Built: %s\n' "$(date -u +%FT%TZ)" >> dist/BUILD-INFO.txt
+          du -h dist/*
+
+      - name: Upload ISO, checksum and lock file
+        uses: actions/upload-artifact@v4
+        with:
+          name: nixos-cn-live-${{ steps.variant.outputs.variant }}-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload resolved flake.lock when a later build step fails
+        if: failure() && hashFiles('flake.lock') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: nixos-cn-live-flake-lock-${{ github.run_id }}
+          path: flake.lock
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Publish GitHub Release for version tags (if asset size is supported)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          iso_file=(dist/*.iso)
+          size=$(stat -c '%s' "${iso_file[0]}")
+          # GitHub Release assets have a per-file size ceiling; large desktop
+          # images remain available as Actions artifacts even when this is skipped.
+          if (( size > 1900000000 )); then
+            echo "ISO is larger than 1.9 GB; skipping Release upload. Download the Actions artifact instead."
+            exit 0
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* --title "NixOS CN Live $GITHUB_REF_NAME" --notes "Automated NixOS CN Live build. Verify the ISO with SHA256SUMS."

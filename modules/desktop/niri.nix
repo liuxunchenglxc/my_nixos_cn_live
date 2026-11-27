@@ -1,0 +1,73 @@
+{ config, pkgs, ... }:
+{
+  programs.niri.enable = true;
+  systemd.user.services.niri.enableDefaultPath = false;
+
+  users.groups.greeter = { };
+  users.users.greeter = {
+    isSystemUser = true;
+    group = "greeter";
+    home = "/var/lib/greeter";
+    createHome = true;
+  };
+
+  services.greetd = {
+    enable = true;
+    # tuigreet is a text-mode greeter; the NixOS module wires stdin/stdout to tty1.
+    useTextGreeter = true;
+    settings = {
+      # Log directly into the live desktop. If the session is closed, return to
+      # a text greeter rather than silently starting another desktop session.
+      initial_session = {
+        command = "${config.programs.niri.package}/bin/niri-session";
+        user = "nixos";
+      };
+      default_session = {
+        command = "${pkgs.tuigreet}/bin/tuigreet --time --remember --remember-session --cmd niri-session";
+        user = "greeter";
+      };
+    };
+  };
+
+  security.polkit.enable = true;
+  programs.dconf.enable = true;
+  security.pam.services.swaylock = { };
+  services.gnome.gnome-keyring.enable = true;
+  # The session is entered through greetd (not the conventional `login` PAM
+  # service), so opt in to the keyring PAM hook for greetd as well.
+  security.pam.services.greetd.enableGnomeKeyring = true;
+
+  # polkit-gnome installs its executable under libexec rather than bin;
+  # start it as a graphical-session user service with an explicit store path.
+  systemd.user.services.polkit-gnome-authentication-agent-1 = {
+    description = "Polkit GNOME Authentication Agent";
+    wantedBy = [ "graphical-session.target" ];
+    partOf = [ "graphical-session.target" ];
+    after = [ "graphical-session.target" ];
+    serviceConfig = {
+      Type = "simple";
+      ExecStart = "${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
+      Restart = "on-failure";
+      RestartSec = 1;
+    };
+  };
+
+  xdg.portal = {
+    enable = true;
+    extraPortals = with pkgs; [
+      xdg-desktop-portal-gtk
+      xdg-desktop-portal-gnome
+    ];
+    config.niri = {
+      default = [ "gnome" "gtk" ];
+      "org.freedesktop.impl.portal.FileChooser" = [ "gtk" ];
+      "org.freedesktop.impl.portal.Secret" = [ "gnome-keyring" ];
+    };
+  };
+
+  environment.systemPackages = with pkgs; [
+    xwayland-satellite
+    swaylock
+    swayidle
+  ];
+}

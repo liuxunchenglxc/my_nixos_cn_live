@@ -1,0 +1,156 @@
+# NixOS CN Live
+
+**中文优先的 NixOS Live ISO：Niri + Noctalia + Fcitx5/Rime + PipeWire + NetworkManager。**
+
+这个仓库的目标不是提供几份零散 dotfiles，而是通过 GitHub Actions 在云端把系统、桌面、中文输入法、常用工具和运行时依赖构建进一个可启动 ISO。下载 ISO 后，Live 桌面中的主要软件不需要在启动时从 GitHub 下载。
+
+> 当前仓库是完整的项目配置和 CI 构建定义，但本次交付环境没有 Nix CLI / 外网，故没有在这里实际执行 NixOS ISO 构建，也没有伪称已经通过真实构建测试。第一次 GitHub Actions 构建是必要的 Nix 求值与构建验证。
+
+## 功能清单
+
+### 系统与部署
+
+- NixOS Flakes，输入通过 `flake.lock` 固定。
+- GitHub Actions 构建 x86_64-linux ISO。
+- 通用镜像 `iso`。
+- ASUS/ROG 选配镜像 `iso-rog`，额外启用 `asusd`，并关闭与它有平台电源配置竞争的 `power-profiles-daemon`。
+- 使用官方 `installation-cd-minimal.nix` Live CD 模块；当前 Nixpkgs 的安装介质配置会通过 `installation-device.nix` 间接导入 `channel.nix`，因此不重复导入。
+- 将仓库源文件复制进 ISO 的 `/etc/nixos-cn-live`，便于离线查看。
+- 国内 Nix Binary Cache 优先，官方缓存作为回退；Noctalia 使用上游指定 Cachix。
+
+### 桌面
+
+- Niri Wayland compositor。
+- Noctalia Shell：面板、启动器、控制中心、通知等。
+- greetd + tuigreet；Live 环境默认进入 Niri 会话。
+- Kitty、Foot、Thunar（含卷管理、缩略图和归档插件）、Yazi。
+- xwayland-satellite，补足 XWayland 应用兼容。
+- GTK 与 GNOME XDG Desktop Portal；文件选择器明确指定 GTK Portal。
+- Polkit GNOME Agent（systemd user service）、GNOME Keyring、Swaylock、Swayidle。
+
+### 中文
+
+- `zh_CN.UTF-8`，同时保留 `en_US.UTF-8`。
+- Fcitx5 Wayland frontend；预装 Fcitx5 图形配置工具。
+- Fcitx5 Rime，预置 Rime Ice、萌娘百科和中文维基数据包。
+- 默认 Rime schema 为雾凇全拼 `rime_ice`，并额外提供 `double_pinyin_flypy`（小鹤双拼）供切换。
+- **小鹤双拼不等于小鹤音形**：本镜像不声称预装了完整的小鹤音形形码/辅码方案；需要该方案时应单独选定并集成对应 Rime schema 与词库。
+- Noto CJK Sans/Serif、Noto Color Emoji、JetBrainsMono Nerd Font。
+- Wayland 环境变量按 Fcitx5/Niri 社区配置方式设置；不全局强制 `GTK_IM_MODULE=fcitx`，避免影响原生 text-input-v3 应用。
+- Niri 启动时启动 Fcitx5、文本/图片剪贴板监听与 Swayidle；15 分钟无操作或系统休眠前锁屏。
+
+### 网络、音频、设备和工具
+
+- NetworkManager、BlueZ、Blueman（备用独立管理器；Noctalia 提供主桌面控制）。
+- PipeWire、WirePlumber、PulseAudio 兼容层。
+- UPower、power-profiles-daemon（通用镜像）。
+- Clash Verge Rev 客户端预装，但默认不自动启动、不启用 TUN；不包含私人订阅。
+- Firefox、MPV、imv、文件归档工具。
+- GParted、GNOME Disks、Btrfs/NTFS/exFAT/LVM/加密磁盘工具。
+- NVMe/SMART、PCI/USB、硬件信息和传感器诊断工具。
+- Git、Neovim、btop、fastfetch、fzf、ripgrep、fd、bat、eza 等。
+
+## 两种镜像
+
+| 镜像 | 适用范围 | 额外内容 |
+|---|---|---|
+| `generic` | 通用 x86_64 PC / 笔记本 | Niri 桌面、中文、网络、音频、维护工具 |
+| `rog` | ASUS ROG / 部分 ASUS 笔记本 | 在通用功能上启用 `services.asusd`，使用 latest NixOS kernel package |
+
+**ROG 镜像不会猜测 RTX 4060 的 PCI Bus ID，也不会擅自启用 NVIDIA 专有驱动或 PRIME。** 不同 Zephyrus 子型号、BIOS 和 PCI 拓扑可能不同。先在目标机器读取 `lspci -nn`，再按 NixOS NVIDIA 文档补充 PRIME bus ID 和驱动选项。Live ISO 的启动成功也不代表 NVIDIA 独显已完成加速配置。
+
+## 如何让 GitHub Actions 构建
+
+1. 在 GitHub 新建一个空仓库，例如 `nixos-cn-live`。
+2. 解压本项目 ZIP，将文件提交到仓库根目录，默认分支设为 `main`。
+3. 打开仓库的 **Actions** 标签页，启用 Actions。
+4. 选择 **Build NixOS CN Live ISO**，点击 **Run workflow**。
+5. 选择 `generic` 或 `rog`，运行工作流。
+6. 构建完成后，在该次 workflow run 的 **Artifacts** 区域下载 `nixos-cn-live-...zip`。
+7. 解压后可见 ISO、`SHA256SUMS`、`flake.lock`、构建信息和 README。
+
+推送到 `main` 会默认构建 `generic` 镜像。创建 `v*` 标签也会构建 `generic`；如果 ISO 文件不超过约 1.9 GB，工作流还会尝试发布 GitHub Release。更大的 ISO 仍会作为 Actions Artifact 上传，避免 Release 单文件大小限制造成整条流水线失败。
+
+### 第一次构建后的重要步骤：保存 flake.lock
+
+ZIP 未附带 `flake.lock`，因为 lock 文件必须由 Nix 根据实际解析到的输入修订和内容哈希生成，手工编造哈希不可靠。第一次 Actions 会执行 `nix flake lock`，并把生成的 `flake.lock` 一并放进 Artifact。
+
+**请将第一次成功构建 Artifact 中的 `flake.lock` 下载并提交回仓库。** 后续构建就会使用固定输入版本；只有主动运行 `nix flake update` 才更新依赖。不要长期依赖每次 CI 自动生成一个全新的 lock 文件。
+
+## 本地构建
+
+在已安装 Nix、支持 Flakes 的 Linux 环境中：
+
+```bash
+# 通用镜像
+./scripts/build-iso.sh generic
+
+# ASUS/ROG 选配镜像
+./scripts/build-iso.sh rog
+```
+
+构建产物在 `result/iso/`。也可以直接运行：
+
+```bash
+nix build .#iso -L
+nix build .#iso-rog -L
+```
+
+首次使用会自动生成 `flake.lock`。如需可重复构建，请提交它。
+
+## 写入 U 盘
+
+先核实目标设备名称，再写入。下面操作会彻底覆盖整个目标设备：
+
+```bash
+lsblk -o NAME,SIZE,MODEL,TYPE,MOUNTPOINTS
+sha256sum -c SHA256SUMS
+sudo ./scripts/write-usb-linux.sh ./nixos-cn-live-*.iso /dev/sdX
+```
+
+将 `/dev/sdX` 换成实际整块 U 盘设备，**不要填分区**（例如 `/dev/sdX1`）。也可以使用 Rufus、balenaEtcher 或 Fedora Media Writer。
+
+## Live 登录与安全说明
+
+- Live 用户：`nixos`。
+- 临时 `nixos` 账户密码为空；官方安装介质配置还将 `root` 的初始密码设为空。主要桌面会由 greetd 自动进入。这沿用 NixOS 官方 `installation-device.nix` 的安装介质行为。
+- `wheel` 用户在 Live 环境免密码 sudo，便于分区、挂载和诊断；Live 镜像默认关闭 SSH，降低空密码账户暴露风险。
+- 这是方便现场使用的临时 Live 账户，不是安全的多用户系统。不要在公开环境中长期运行它；安装后的系统应创建自己的用户和密码。
+- 代理客户端已安装但不会自动连接。首次启动后导入自己的配置/订阅；不要把订阅 URL、UUID、密码、API token 放入公开 Git 仓库或公开 ISO。
+- Live 环境的用户目录和运行时修改不应被视为持久化存储；需要保留的数据请保存到外部磁盘。
+
+## 网络依赖边界
+
+构建阶段由 GitHub Actions 获取 Flake 输入和软件包，依赖海外 CI 的网络可达性。ISO 启动后，预装进 ISO 闭包的软件可离线启动，但以下行为仍然需要网络：访问网站、更新 Flake、安装未预装软件、下载新的软件包或代理订阅。仓库配置了 MirrorZ/CERNET、USTC 与官方 NixOS 缓存作为 substituters；镜像可用性和同步延迟会变化。
+
+Flake 输入最初仍通过 GitHub 获取；第一次成功构建后，应将 `flake.lock` 保存到仓库，并保留 ISO Artifact。若未来 GitHub 无法访问，已经下载的 ISO 不受影响；重建则需要本地保留完整源代码、Flake 输入和 Nix Store 闭包，或使用自己的 Git/二进制缓存镜像。
+
+## 主要模块位置
+
+```text
+hosts/live.nix                 Live CD 入口
+modules/core/                  基础系统、语言、字体
+modules/chinese/fcitx5.nix     Fcitx5 + Rime
+modules/desktop/               Niri、Portal、音频、蓝牙
+modules/network/               代理客户端
+modules/tools/                 Live 维护和开发工具
+modules/hardware/asus.nix      ASUS/ROG 选配
+home/                          Home Manager 用户环境
+home/niri/config.kdl           Niri 键位与启动项
+.github/workflows/             GitHub Actions
+```
+
+## 修改建议
+
+- 更改时区：`modules/core/locale.nix`。
+- 更换/追加 Rime 词库：`modules/chinese/fcitx5.nix`；切换默认方案：`home/default.nix` 中的 `schema_list`。
+- Niri 快捷键和启动项：`home/niri/config.kdl`。
+- Noctalia 主题和设置：`home/default.nix` 中 `programs.noctalia.settings`，具体键名以当前 Noctalia 文档/版本为准。
+- 自定义订阅：启动后在 Clash Verge Rev UI 导入，不应写入仓库。
+- NVIDIA：新增独立模块，在确认设备 PCI IDs 和驱动支持后再启用。
+
+## 重要限制
+
+本项目面向 x86_64-linux。Nixpkgs `nixos-unstable`、Noctalia `cachix` 分支和部分包的接口会变化；仓库刻意选用上游公开文档所示的模块/API，但仍需要依赖实际的 `flake.lock` 和 CI 构建验证。第一次运行若有包属性或模块选项变化，应根据 Actions 日志与上游文档修正，而不是盲目替换为猜测的选项。
+
+当前默认 Rime 方案是雾凇全拼，另附小鹤双拼。若需要的是“小鹤音形”（包含形码/辅码编码规则），应另行集成完整方案；不要把双拼方案误称为音形。

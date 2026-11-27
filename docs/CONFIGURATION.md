@@ -118,3 +118,10 @@ NVIDIA 驱动和 PRIME 没有默认启用。实际设备必须先读取 `lspci -
 - NVIDIA 专有驱动 / PRIME：必须按目标笔记本 PCI 拓扑配置。
 - 个人代理订阅和密钥：绝不写进公开仓库和公开构建产物。
 - 自动分区/一键安装器：当前镜像是可用桌面型 Live 环境，不会自动格式化硬盘。
+
+
+## ROG image, LTS kernel, and ZFS
+
+The ROG variant deliberately does not override `boot.kernelPackages`; it inherits NixOS/Nixpkgs' default LTS kernel. At the Nixpkgs revision currently pinned by the project (`2786a2a...`), `linux_default` points to `linux_6_18`, while `linux_latest` points to `linux_7_3`. OpenZFS 2.4.4 in that same revision declares support through Linux 7.2, so the 7.3.5 kernel-specific ZFS package is marked broken while the default 6.18 LTS remains within the declared supported range. The ROG module therefore no longer overrides `boot.supportedFilesystems` or removes ZFS. See `docs/ROG-HARDWARE.md`.
+
+The current ASUS Linux `asusctl` guide recommends Linux 6.19+ for its full modern feature set, notably `asus-armoury`/TDP functionality. This project targets a 2023 Intel Zephyrus and chooses the latest LTS as the safer default; it does not promise the newer Armoury/TDP features on 6.18. If those become a requirement, add a separate experimental non-LTS image and re-check OpenZFS and all kernel-bound modules rather than changing the default ROG build.

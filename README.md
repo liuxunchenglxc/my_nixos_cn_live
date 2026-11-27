@@ -16,6 +16,7 @@
 - GitHub Actions 构建 x86_64-linux ISO。
 - 通用镜像 `iso`。
 - ASUS/ROG 选配镜像 `iso-rog`，额外启用 `asusd`，并关闭与它有平台电源配置竞争的 `power-profiles-daemon`。
+- ROG 镜像沿用 NixOS/Nixpkgs 默认的最新 LTS 内核；在当前锁定的 Nixpkgs 修订中，默认内核系列为 Linux 6.18 LTS，而 `linuxPackages_latest` 已指向 7.3.x。没有理由仅因机器属于 ROG 就强制使用非 LTS 最新内核。保留官方 Live CD 的文件系统默认配置；OpenZFS 2.4.4 的 Nixpkgs 元数据声明支持 Linux 4.18 至 7.2，因此 6.18 LTS 可落在其支持范围内。
 - 默认构建 ROG 版本；可在手动运行 Actions 时选择 `generic`。
 - 使用官方 `installation-cd-minimal.nix` Live CD 模块；当前 Nixpkgs 的安装介质配置会通过 `installation-device.nix` 间接导入 `channel.nix`，因此不重复导入。
 - 将仓库源文件复制进 ISO 的 `/etc/nixos-cn-live`，便于离线查看。
@@ -58,7 +59,7 @@
 
 | 镜像 | 适用范围 | 额外内容 |
 |---|---|---|
-| `rog`（默认） | ASUS ROG / 部分 ASUS 笔记本 | 在通用功能上启用 `services.asusd`，使用 latest NixOS kernel package |
+| `rog`（默认） | ASUS ROG / 部分 ASUS 笔记本 | 在通用功能上启用 `services.asusd`，沿用 NixOS 默认的最新 LTS 内核（当前锁定版本为 6.18 系列） |
 | `generic` | 通用 x86_64 PC / 笔记本 | Niri 桌面、中文、网络、音频、维护工具 |
 
 ISO 文件名采用 `nixos-cn-live-<variant>-<nixos-label>-<architecture>.iso`，例如 `nixos-cn-live-rog-26.11.20261121.2786a2a-x86_64-linux.iso`。文件名直接区分 ROG 与通用版，不再使用容易混淆的 `nixos-minimal` 名称。

@@ -48,7 +48,10 @@
 
 ## ASUS / ROG
 
-- [asusctl — NixOS installation guide](https://opengamingcollective.github.io/asusctl/distributions/nixos.html)：`services.asusd.enable = true;` 和 asusd 与 power-profiles-daemon 不应同时管理 platform profile/EPP 的注意事项。硬件支持会因机型和固件而不同。
+- [asusctl — NixOS installation guide](https://opengamingcollective.github.io/asusctl/distributions/nixos.html)：`services.asusd.enable = true;` 和 asusd 与 power-profiles-daemon 不应同时管理 platform profile/EPP 的注意事项；当前完整支持指南建议 Linux 6.19+，尤其是 `asus-armoury`/TDP 功能。
+- [Linux on ASUS — FAQ](https://asus-linux.org/faq/)：传统键盘/电源接口的历史最低版本要求，以及独立自定义风扇曲线仅支持 Ryzen ROG 笔记本的限制。
+- [Pinned Nixpkgs linux-kernels.nix](https://github.com/NixOS/nixpkgs/blob/2786a2a72088ecf32aea5b3ec52099e6a7cff78f/pkgs/top-level/linux-kernels.nix)：本项目锁定修订将 `linux_default` 指向 6.18、`linux_latest` 指向 7.3。
+- [Pinned Nixpkgs OpenZFS 2.4 package](https://github.com/NixOS/nixpkgs/blob/2786a2a72088ecf32aea5b3ec52099e6a7cff78f/pkgs/os-specific/linux/zfs/2_4.nix)：OpenZFS 2.4.4 声明 Linux 4.18–7.2 内核支持范围。
 
 ## 配置原则
 

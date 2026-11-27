@@ -44,7 +44,7 @@ Noctalia 已经提供面板、通知和启动器。再启动 Waybar、Mako 或�
 | zh_CN.UTF-8 + en_US.UTF-8 | `modules/core/locale.nix` | 中文 UI/英文环境兼容 |
 | Fcitx5 Wayland frontend | `modules/chinese/fcitx5.nix` | 输入法守护进程和 Wayland 输入协议 |
 | fcitx5-gtk | `modules/chinese/fcitx5.nix` | GTK/Fcitx5 集成 |
-| fcitx5-configtool | `modules/tools/live-tools.nix` | 图形化查看和调整输入法、Addon 与输入方案 |
+| Fcitx5 图形配置工具 | NixOS `i18n.inputMethod` 模块提供的 `qt6Packages.fcitx5-with-addons` | 当前 Nixpkgs 的 Fcitx5 模块默认将 Qt 6 配置工具集成进 `fcitx5-with-addons`；不再单独引用已移除的旧属性名 |
 | fcitx5-rime | `modules/chinese/fcitx5.nix` | Rime 引擎 |
 | Rime Ice | `modules/chinese/fcitx5.nix`, `home/default.nix` | 雾凇全拼为默认方案；小鹤双拼作为可切换方案 |
 | 萌娘百科/中文维基数据包 | `modules/chinese/fcitx5.nix` | 扩展专有名词和中文词条 |

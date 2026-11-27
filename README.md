@@ -31,7 +31,7 @@
 ### 中文
 
 - `zh_CN.UTF-8`，同时保留 `en_US.UTF-8`。
-- Fcitx5 Wayland frontend；预装 Fcitx5 图形配置工具。
+- Fcitx5 Wayland frontend；图形配置工具由当前 NixOS Fcitx5 模块生成的 `qt6Packages.fcitx5-with-addons` 提供（不单独引用已移除的 `fcitx5-configtool` 旧属性名）。
 - Fcitx5 Rime，预置 Rime Ice、萌娘百科和中文维基数据包。
 - 默认 Rime schema 为雾凇全拼 `rime_ice`，并额外提供 `double_pinyin_flypy`（小鹤双拼）供切换。
 - **小鹤双拼不等于小鹤音形**：本镜像不声称预装了完整的小鹤音形形码/辅码方案；需要该方案时应单独选定并集成对应 Rime schema 与词库。

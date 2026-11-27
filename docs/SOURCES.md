@@ -19,9 +19,10 @@
 
 ## Fcitx5 / Rime
 
-- [NixOS Wiki — Fcitx5](https://wiki.nixos.org/wiki/Fcitx5)：NixOS `i18n.inputMethod` 配置、Wayland 输入法说明，以及 Fcitx5 add-on 管理注意事项。
+- [NixOS Wiki — Fcitx5](https://wiki.nixos.org/wiki/Fcitx5)：NixOS `i18n.inputMethod` 配置、Wayland 输入法说明，以及 Fcitx5 add-on 管理注意事项；文档指出图形配置工具由 Fcitx5 模块集成。
 - [Yinr/dotfiles — Fcitx5 profile](https://github.com/Yinr/dotfiles/blob/master/config/fcitx5/profile)：真实 Fcitx5 `profile` 文件的 Group/Items/GroupOrder 格式参考。
-- [Nixpkgs — Fcitx5 NixOS module](https://github.com/NixOS/nixpkgs/blob/nixos-unstable/nixos/modules/i18n/input-method/fcitx5.nix)：确认当前模块接口和 `fcitx5-rime.override { rimeDataPkgs = [...] ; }` 的自定义数据包机制。
+- [Nixpkgs — Fcitx5 NixOS module（构建日志对应的 commit）](https://github.com/NixOS/nixpkgs/blob/2786a2a72088ecf32aea5b3ec52099e6a7cff78f/nixos/modules/i18n/input-method/fcitx5.nix)：确认该版本模块使用 `pkgs.qt6Packages.fcitx5-with-addons`，并支持 `fcitx5-rime.override { rimeDataPkgs = [...] ; }`。
+- [Nixpkgs — Fcitx5 with-addons wrapper（同一 commit）](https://github.com/NixOS/nixpkgs/blob/2786a2a72088ecf32aea5b3ec52099e6a7cff78f/pkgs/tools/inputmethods/fcitx5/with-addons.nix)：`withConfigtool` 默认值为 `true`，因此图形配置工具已随模块生成的 `fcitx5-with-addons` 一并安装；无需再把旧的 `pkgs.fcitx5-configtool` 添加到系统包列表。
 - [MiyakoMeow/nixos-config — fcitx5.nix](https://github.com/MiyakoMeow/nixos-config/blob/main/modules-desktop/fcitx5.nix)：Rime Ice / 萌娘百科 / 中文维基数据包的 `fcitx5-rime.override { rimeDataPkgs = [...] }` 示例，以及 Wayland 环境变量。**注意：该仓库已于 2026-06-10 归档；只将其作为可核对的配置示例，不把它当作活跃维护项目。**
 - [iDvel/rime-ice — default.yaml](https://github.com/iDvel/rime-ice/blob/main/default.yaml)：当前雾凇拼音的 schema 列表，包含全拼 `rime_ice` 与小鹤双拼 `double_pinyin_flypy`。
 - [iDvel/rime-ice — double_pinyin_flypy.schema.yaml](https://github.com/iDvel/rime-ice/blob/main/double_pinyin_flypy.schema.yaml)：小鹤双拼 schema 的标识和实现；它是双拼，不是完整“小鹤音形”。

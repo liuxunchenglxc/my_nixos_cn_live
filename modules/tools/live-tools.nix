@@ -7,7 +7,6 @@
     # so keep them in the system profile rather than relying only on HM PATH.
     kitty
     foot
-    fcitx5-configtool
     thunar
     thunar-volman
     thunar-archive-plugin

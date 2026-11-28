@@ -20,6 +20,9 @@
 
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
+  # ZFS暂时不支持该内核
+  boot.supportedFilesystems.zfs = lib.mkForce false;
+
   hardware.enableRedistributableFirmware = true;
   hardware.graphics.enable = true;
   hardware.graphics.enable32Bit = true;

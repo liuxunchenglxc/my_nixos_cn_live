@@ -4,86 +4,6 @@
 
 这个仓库的目标通过 GitHub Actions 在云端把系统、桌面、中文输入法、常用工具和运行时依赖构建进一个可启动 ISO。下载 ISO 后，Live 桌面中的主要软件不需要在启动时从 GitHub 下载。
 
-项目自身的配置、脚本与工作流采用 GNU AGPL-3.0；随 Live ISO 分发的第三方软件和词库仍分别适用其上游许可证，尤其 `rime-moegirl` 词库受 CC BY-NC-SA 3.0 限制。详见 `LICENSE` 与 `docs/THIRD-PARTY-NOTICES.md`。
-
-## 功能清单
-
-### 系统与部署
-
-- NixOS Flakes，输入通过 `flake.lock` 固定。
-- GitHub Actions 构建 x86_64-linux ISO。
-- 通用镜像 `iso`。
-- ASUS/ROG 选配镜像 `iso-rog`，使用固定的 Linux 7.2 内核系列，启用主线 `asus-armoury` 模块及 NVIDIA 稳定驱动，并关闭与 `asusd` 有平台电源配置竞争的 `power-profiles-daemon`。
-- ROG 镜像明确固定到 `linuxPackages_7_2`，不依赖 `linuxPackages_latest` 的未来别名变化。通用版保留原有 NixOS 默认内核与文件系统配置。
-- 默认构建 ROG 版本；可在手动运行 Actions 时选择 `generic`。
-- 使用官方 `installation-cd-minimal.nix` Live CD 模块；当前 Nixpkgs 的安装介质配置会通过 `installation-device.nix` 间接导入 `channel.nix`，因此不重复导入。
-- 将仓库源文件复制进 ISO 的 `/etc/nixos-cn-live`，便于离线查看。
-- 国内 Nix Binary Cache 优先，官方缓存作为回退；Noctalia 使用上游指定 Cachix。
-
-### 桌面
-
-- Niri Wayland compositor。
-- Noctalia Shell：面板、启动器、控制中心、通知等。
-- greetd + tuigreet；Live 环境默认进入 Niri 会话。
-- Kitty、Foot、Thunar（含卷管理、缩略图和归档插件）、Yazi。
-- xwayland-satellite，补足 XWayland 应用兼容。
-- GTK 与 GNOME XDG Desktop Portal；文件选择器明确指定 GTK Portal。
-- Polkit GNOME Agent（systemd user service）、GNOME Keyring、Swaylock、Swayidle。
-
-### 中文
-
-- `zh_CN.UTF-8`，同时保留 `en_US.UTF-8`。
-- Fcitx5 Wayland frontend；另安装 `kdePackages.fcitx5-configtool`，可图形化检查输入法组件、方案与快捷键。
-- Fcitx5 Rime，预置 Rime Ice、中文维基和萌娘百科词库；提供可写的默认 Fcitx5 profile，并安装图形配置工具。萌娘百科词库采用 CC BY-NC-SA 3.0，项目仅对必要的 `rime-moegirl` 与 NVIDIA 驱动包单独放行 Nixpkgs 的 unfree 检查。
-- 默认 Rime schema 为雾凇全拼 `rime_ice`，并额外提供 `double_pinyin_flypy`（小鹤双拼）供切换。
-- **小鹤双拼不等于小鹤音形**：本镜像不声称预装了完整的小鹤音形形码/辅码方案；需要该方案时应单独选定并集成对应 Rime schema 与词库。
-- Nixpkgs 的 unfree 检查只通过 `allowUnfreePredicate` 精确放行 `rime-moegirl`（萌娘百科词库）和 ROG 版所需的 `nvidia-x11` 驱动包，不全局开启 `allowUnfree`。萌娘百科词库仍须遵守 CC BY-NC-SA 3.0 的署名、非商业和相同方式共享条件。详见 `docs/THIRD-PARTY-NOTICES.md`。
-- Noto CJK Sans/Serif、Noto Color Emoji、JetBrainsMono Nerd Font。
-- Wayland 环境变量按 Fcitx5/Niri 社区配置方式设置；不全局强制 `GTK_IM_MODULE=fcitx`，避免影响原生 text-input-v3 应用。
-- Niri 启动时启动 Fcitx5、文本/图片剪贴板监听与 Swayidle；15 分钟无操作或系统休眠前锁屏。
-
-### 网络、音频、设备和工具
-
-- NetworkManager、BlueZ、Blueman（备用独立管理器；Noctalia 提供主桌面控制）。
-- PipeWire、WirePlumber、PulseAudio 兼容层。
-- UPower、power-profiles-daemon（通用镜像）。
-- Clash Verge Rev 客户端预装，但默认不自动启动、不启用 TUN；不包含私人订阅。
-- Firefox、MPV（中文右键菜单与更合适的菜单字号）、imv、GNOME Calculator、wdisplays 显示器设置工具及文件归档工具。
-- GParted、GNOME Disks、Btrfs/NTFS/exFAT/LVM/加密磁盘工具。
-- NVMe/SMART、PCI/USB、硬件信息和传感器诊断工具。
-- Git、Neovim、btop、fastfetch、fzf、ripgrep、fd、bat、eza 等。
-
-## 两种镜像
-
-| 镜像 | 适用范围 | 额外内容 |
-|---|---|---|
-| `rog`（默认） | ASUS ROG / 部分 ASUS 笔记本 | 在通用功能上启用 Linux 7.2、`asus-armoury`、NVIDIA 稳定驱动和 `services.asusd` |
-| `generic` | 通用 x86_64 PC / 笔记本 | Niri 桌面、中文、网络、音频、维护工具 |
-
-ISO 文件名采用 `nixos-cn-live-<variant>-<nixos-label>-<architecture>.iso`，例如 `nixos-cn-live-rog-26.11.20261121.2786a2a-x86_64-linux.iso`。文件名直接区分 ROG 与通用版，不再使用容易混淆的 `nixos-minimal` 名称。
-
-## 如何让 GitHub Actions 构建
-
-1. 在 GitHub 新建一个空仓库，例如 `nixos-cn-live`。
-2. 解压本项目 ZIP，将文件提交到仓库根目录，默认分支设为 `main`。
-3. 打开仓库的 **Actions** 标签页，启用 Actions。
-4. 选择 **Build NixOS CN Live ISO**，点击 **Run workflow**。
-5. 手动运行时默认选择 `rog`；需要通用镜像时再切换为 `generic`。
-6. 构建完成后，在该次 workflow run 的 **Artifacts** 区域会看到两个独立项目：
-   - `nixos-cn-live-<variant>-...iso`：单独上传的原始 ISO 文件，直接下载即可，不需要解压额外 ZIP。
-   - `nixos-cn-live-<variant>-metadata-....zip`：包含 `BUILD-INFO.txt`、`SHA256SUMS`，以及带有 `flake.lock`、LICENSE、README、完整配置模块、脚本和 Actions 工作流的构建源代码快照。
-
-ISO 内部的 Nix Store 使用 SquashFS 压缩；Actions 使用 `actions/upload-artifact@v7.0.2`，并对 ISO 设置 `archive: false`，让 Artifact 直接保存原始 ISO，不再套一层 ZIP（单文件直传能力从该 Action 的 v7 开始提供）。除 ISO 外的构建资料和完整源代码快照单独打成一个 ZIP，再以单文件直传方式上传。推送到 `main`、Pull Request 和创建 `v*` 标签时均默认构建 `rog`。如需通用镜像，可在手动运行工作流时选择 `generic`。版本标签还会尝试发布 Release；如果 ISO 超过约 1.9 GB，则只发布元数据 ZIP，原始 ISO 仍保留在 Actions Artifacts。
-
-## Live 登录与安全说明
-
-- Live 用户：`nixos`。
-- 临时 `nixos` 账户密码为空；官方安装介质配置还将 `root` 的初始密码设为空。主要桌面会由 greetd 自动进入。这沿用 NixOS 官方 `installation-device.nix` 的安装介质行为。
-- `wheel` 用户在 Live 环境免密码 sudo，便于分区、挂载和诊断；Live 镜像默认关闭 SSH，降低空密码账户暴露风险。
-- 这是方便现场使用的临时 Live 账户，不是安全的多用户系统。不要在公开环境中长期运行它；安装后的系统应创建自己的用户和密码。
-- 代理客户端已安装但不会自动连接。首次启动后导入自己的配置/订阅；不要把订阅 URL、UUID、密码、API token 放入公开 Git 仓库或公开 ISO。
-- Live 环境的用户目录和运行时修改不应被视为持久化存储；需要保留的数据请保存到外部磁盘。
-
 ## 主要模块位置
 
 ```text
@@ -93,19 +13,8 @@ modules/chinese/fcitx5.nix     Fcitx5 + Rime
 modules/desktop/               Niri、Portal、音频、蓝牙
 modules/network/               代理客户端
 modules/tools/                 Live 维护和开发工具
-modules/hardware/asus.nix      ASUS/ROG 选配（Linux 7.3 / Armoury / NVIDIA）
+modules/hardware/asus.nix      ASUS/ROG 选配（Armoury / NVIDIA）
 home/                          Home Manager 用户环境
 home/niri/config.kdl           Niri 键位与启动项
 .github/workflows/             GitHub Actions
 ```
-
-## 修改建议
-
-- 更改时区：`modules/core/locale.nix`。
-- 更换/追加 Rime 词库：`modules/chinese/fcitx5.nix`；`rime-moegirl` 仅通过包级 `allowUnfreePredicate` 放行，使用和再分发受 CC BY-NC-SA 3.0 约束；ROG 版的 `nvidia-x11` 也仅按包名放行；切换默认方案：`home/default.nix` 中的 `schema_list`。Fcitx5 profile 首次创建为用户可写文件。
-- Niri 快捷键和启动项：`home/niri/config.kdl`。
-- Noctalia 主题和设置：`home/default.nix` 中 `programs.noctalia.settings`，具体键名以当前 Noctalia 文档/版本为准。
-- 显示器分辨率、刷新率和缩放：启动 `wdisplays`（快捷键 `Mod+Shift+D`）进行当前会话的输出调整；Niri 持久配置可按本机 `niri msg outputs` 给出的输出名称写入 `home/niri/config.kdl` 的 `output` 块。
-- MPV 菜单字号和中文菜单：`home/default.nix` 中 `mpv/menu.conf` 与 `mpv/script-opts/context_menu.conf`；菜单退出项使用 `quit 0`，并显式关闭 MPV idle/keep-open。
-- 自定义订阅：启动后在 Clash Verge Rev UI 导入，不应写入仓库。
-- NVIDIA：ROG 版已启用稳定驱动和开源内核模块；只有在确认设备 PCI IDs 后才追加 PRIME Offload / Sync。

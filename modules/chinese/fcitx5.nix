@@ -12,6 +12,7 @@ let
   # Wanxiang grammar model
   wanxiangGram = pkgs.fetchurl {
     url = "https://github.com/amzxyz/RIME-LMDG/releases/download/LTS/wanxiang-lts-zh-hans.gram";
+    hash = "sha256-6d3VAbfVNrxeoTRvj5AK5JpxmgW+NJ4KF8sn5xcUPKU=";
   };
 
   # Package all Rime data into one Nix derivation

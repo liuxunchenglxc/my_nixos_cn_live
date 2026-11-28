@@ -27,7 +27,7 @@ let
     installPhase = ''
       mkdir -p "$out/share/rime"
 
-      cp -a ${ohMyRime}/. "$out/share/rime/"
+      cp -r ${ohMyRime}/. "$out/share/rime/"
 
       install -m644 \
         ${wanxiangGram} \

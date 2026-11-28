@@ -19,11 +19,14 @@
 
 ## Fcitx5 / Rime
 
-- [NixOS Wiki — Fcitx5](https://wiki.nixos.org/wiki/Fcitx5)：NixOS `i18n.inputMethod` 配置、Wayland 输入法说明，以及 Fcitx5 add-on 管理注意事项；示例区分 GTK 前端与 Wayland frontend。
+- [NixOS Wiki — Fcitx5](https://wiki.nixos.org/wiki/Fcitx5)：NixOS `i18n.inputMethod` 配置、Wayland 输入法说明，以及 Fcitx5 add-on 管理注意事项；文档指出图形配置工具由 Fcitx5 模块集成。
 - [Yinr/dotfiles — Fcitx5 profile](https://github.com/Yinr/dotfiles/blob/master/config/fcitx5/profile)：真实 Fcitx5 `profile` 文件的 Group/Items/GroupOrder 格式参考。
-- [Nixpkgs — Fcitx5 NixOS module](https://github.com/NixOS/nixpkgs/blob/master/nixos/modules/i18n/input-method/fcitx5.nix)：当前模块支持 `fcitx5-rime.override { rimeDataPkgs = [...] ; }`，Rime 数据包通过该选项选择；Wayland frontend 开启时不应强制覆盖 GTK 的原生 Wayland 输入路径。
+- [Nixpkgs — Fcitx5 NixOS module（构建日志对应的 commit）](https://github.com/NixOS/nixpkgs/blob/2786a2a72088ecf32aea5b3ec52099e6a7cff78f/nixos/modules/i18n/input-method/fcitx5.nix)：确认该版本模块使用 `pkgs.qt6Packages.fcitx5-with-addons`，并支持 `fcitx5-rime.override { rimeDataPkgs = [...] ; }`。
+- [Nixpkgs — Fcitx5 with-addons wrapper（同一 commit）](https://github.com/NixOS/nixpkgs/blob/2786a2a72088ecf32aea5b3ec52099e6a7cff78f/pkgs/tools/inputmethods/fcitx5/with-addons.nix)：`withConfigtool` 默认值为 `true`，因此图形配置工具已随模块生成的 `fcitx5-with-addons` 一并安装；无需再把旧的 `pkgs.fcitx5-configtool` 添加到系统包列表。
 - [MiyakoMeow/nixos-config — fcitx5.nix](https://github.com/MiyakoMeow/nixos-config/blob/main/modules-desktop/fcitx5.nix)：Rime Ice / 萌娘百科 / 中文维基数据包的 `fcitx5-rime.override { rimeDataPkgs = [...] }` 示例，以及 Wayland 环境变量。**注意：该仓库已于 2026-06-10 归档；只将其作为可核对的配置示例，不把它当作活跃维护项目。**
-- [Nixpkgs — Rime package definitions](https://github.com/NixOS/nixpkgs/tree/master/pkgs/by-name/ri)：Rime Ice、中文维基和萌娘百科词库由 Nixpkgs 打包；项目单独对 `rime-moegirl` 放行 unfree 检查，具体词库授权以当前 Nixpkgs 包元数据和上游词库许可证为准。
+- [Nixpkgs — rime-ice package (pinned build commit)](https://github.com/NixOS/nixpkgs/blob/2786a2a72088ecf32aea5b3ec52099e6a7cff78f/pkgs/by-name/ri/rime-ice/package.nix)：该版本标注 GPL-3.0-only。
+- [Nixpkgs — rime-zhwiki package (pinned build commit)](https://github.com/NixOS/nixpkgs/blob/2786a2a72088ecf32aea5b3ec52099e6a7cff78f/pkgs/by-name/ri/rime-zhwiki/package.nix)：该版本标注 FDL-1.3+ 与 CC-BY-SA-4.0。
+- [Nixpkgs — rime-moegirl package (pinned build commit)](https://github.com/NixOS/nixpkgs/blob/2786a2a72088ecf32aea5b3ec52099e6a7cff78f/pkgs/by-name/ri/rime-moegirl/package.nix)：该版本的包元数据声明 MIT（打包工具）与 CC BY-NC-SA 3.0（萌娘百科数据）。非商业与相同方式共享条件使 Nixpkgs 将该包识别为 unfree。本项目接受该限制，并通过 `allowUnfreePredicate` 精确放行 `rime-moegirl`；ROG 版另对专有驱动包 `nvidia-x11` 单独放行，不全局允许所有 unfree 包。
 - [iDvel/rime-ice — default.yaml](https://github.com/iDvel/rime-ice/blob/main/default.yaml)：当前雾凇拼音的 schema 列表，包含全拼 `rime_ice` 与小鹤双拼 `double_pinyin_flypy`。
 - [iDvel/rime-ice — double_pinyin_flypy.schema.yaml](https://github.com/iDvel/rime-ice/blob/main/double_pinyin_flypy.schema.yaml)：小鹤双拼 schema 的标识和实现；它是双拼，不是完整“小鹤音形”。
 - [Glomzzz/nixos-config](https://github.com/Glomzzz/nixos-config)：可参考现代 Niri/Wayland 下 Fcitx5 的启动管理和环境变量处理。需要按当前仓库具体分支核验；该项目的 IME 方案可能随版本变化。
@@ -45,30 +48,22 @@
 
 ## ASUS / ROG
 
-- [asusctl — NixOS installation guide](https://opengamingcollective.github.io/asusctl/distributions/nixos.html)：`services.asusd.enable = true;` 和 asusd 与 power-profiles-daemon 不应同时管理 platform profile/EPP 的注意事项；当前完整支持指南建议 Linux 6.19+，尤其是 `asus-armoury`/TDP 功能。
-- [Linux on ASUS — FAQ](https://asus-linux.org/faq/)：传统键盘/电源接口的历史最低版本要求，以及独立自定义风扇曲线仅支持 Ryzen ROG 笔记本的限制。
-- [NixOS Manual — Linux Kernel](https://nixos.org/manual/nixos/unstable/index.html#sec-kernel-config)：`boot.kernelPackages` 不仅选择内核，也同步选择与内核版本相关的包（例如 NVIDIA 驱动）。
-- [Nixpkgs — kernel package aliases](https://github.com/NixOS/nixpkgs/blob/master/pkgs/top-level/aliases.nix)：`linuxPackages_7_3` 指向 Linux 7.3 系列；项目显式指定系列，而不是使用会向未来内核系列滚动的 `linuxPackages_latest`。
-- [OpenZFS 2.4.4 release notes](https://github.com/openzfs/zfs/releases/tag/zfs-2.4.4)：官方支持的 Linux 内核范围止于 7.2。
-- [OpenZFS issue #19032](https://github.com/openzfs/zfs/issues/19032)：跟踪 2.4.4 与 Linux 7.3 内核 API 变更导致的构建问题；即使上游已有 backport 测试，也不代表当前 Nixpkgs 包已发布兼容补丁。
-- [NixOS Wiki — NVIDIA](https://wiki.nixos.org/wiki/NVIDIA)：驱动包应从 `config.boot.kernelPackages.nvidiaPackages` 选择；RTX 40 系列使用 open kernel module。
-- [Niri Display Settings](https://github.com/SHORiN-KiWATA/niri-display-settings)：Niri 原生显示设置界面；通过 `niri msg outputs` 获取输出状态，以 `niri msg output` 进行临时预览，确认后备份、运行 `niri validate` 并安全修改 KDL 配置。上游采用 MIT License。
-- [MPV — Context menu script](https://mpv.io/manual/master/#context-menu)：`context_menu.conf` 里的 `font_size`、`padding_x/y`、`scale_with_window` 等选项以及 `menu.conf` 自定义菜单格式。
-- [MPV upstream menu.conf](https://github.com/mpv-player/mpv/blob/master/etc/menu.conf)：Tab 分隔的菜单项、子菜单缩进及内置命令参考。
-- [ROG Control Center dGPU notification toggle](https://github.com/OpenGamingCollective/asusctl/blob/main/rog-control-center/src/ui/mod.rs)：App Settings 的 `Enable dGPU Notifications` 回调将 `notifications.enabled` 写入 `~/.config/rog/rog-control-center.cfg`；本项目把该项设为 `false`，保留控制中心其他功能。
-- [Nixpkgs — ROG Control Center module](https://github.com/NixOS/nixpkgs/blob/master/nixos/modules/programs/rog-control-center.nix)：`programs.rog-control-center.enable` 安装控制中心；默认不自动启动。
-- [Linux kernel — ASUS WMI / Armoury Kconfig](https://github.com/torvalds/linux/blob/master/drivers/platform/x86/Kconfig)：`ASUS_ARMOURY` 是依赖 `ASUS_WMI` 的内核模块，模块名为 `asus-armoury`。
+- [asusctl — NixOS installation guide](https://opengamingcollective.github.io/asusctl/distributions/nixos.html)：`services.asusd.enable = true;` 与 `power-profiles-daemon` 不应同时管理 platform profile/EPP；当前指南推荐 Linux 6.19+。
+- [Linux 7.3 kernel package set in Nixpkgs](https://github.com/NixOS/nixpkgs/blob/master/pkgs/top-level/linux-kernels.nix)：核对 `linuxPackages_7_3` 与维护中的 Linux 7.3 内核系列。
+- [NixOS NVIDIA module](https://github.com/NixOS/nixpkgs/blob/master/nixos/modules/hardware/video/nvidia.nix)：驱动包应从 `config.boot.kernelPackages.nvidiaPackages` 中选取，以匹配所选内核；RTX 40 系列使用 NVIDIA open kernel modules。
+- [NixOS NVIDIA Wiki](https://wiki.nixos.org/wiki/NVIDIA)：Wayland、开源内核模块及 PRIME 配置说明。
+- [Niri output configuration](https://github.com/niri-wm/niri/wiki/Configuration%3A-Outputs)：持久配置输出分辨率、刷新率和缩放；Niri 也支持 wlr-output-management 客户端。
+
 
 ## 配置原则
 
 1. 官方 NixOS Wiki / 上游项目文档优先于博客摘录。
 2. 个人配置仓库用于核对真实用法，不把仓库的每个选择都当成通用最佳实践。
-3. 中文输入法不全局强制 `GTK_IM_MODULE=fcitx`，优先保留 GTK/Wayland 原生 text-input 路径；针对 Electron 程序逐个处理 text-input 参数。
+3. 中文输入法不全局强制 `GTK_IM_MODULE=fcitx`，优先保留 Wayland text-input-v3 原生路径；针对 Electron 程序逐个处理 text-input-v3 参数。
 4. 雾凇全拼作为默认输入方案，小鹤双拼作为可选方案；不将其错误标注为小鹤音形。
-5. `rime-moegirl` 仅单包放行，并明确记录 CC BY-NC-SA 3.0 的署名、非商业和相同方式共享要求。
+5. 非自由软件仅按包名放行：`rime-moegirl`（词条数据 CC BY-NC-SA 3.0）及 ROG 版的 `nvidia-x11` 驱动；不全局开启 `allowUnfree`。
 6. Noctalia 已提供面板、启动器和通知，不在默认配置中再叠加 Waybar/Mako 等重复常驻组件。
-7. ROG 版预装 NVIDIA 稳定驱动，但 PRIME PCI Bus ID 与机型相关，不凭型号猜测。
-8. 显示器使用 Niri 原生 `niri-display-settings`；通过 Niri IPC 预览变更，确认后经 `niri validate` 持久化到 KDL 配置。
+7. NVIDIA PRIME 的 PCI Bus ID 与机型相关，不凭型号猜测。
 
 ## Build validation
 

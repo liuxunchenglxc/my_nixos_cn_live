@@ -12,12 +12,11 @@
 
 ### 系统与部署
 
-- NixOS Flakes；输入由 `flake.lock` 固定。当前源码包未预置锁文件，第一次 GitHub Actions 构建会生成锁文件，需从构建 Artifact 下载并提交回仓库。
+- NixOS Flakes，输入通过 `flake.lock` 固定。
 - GitHub Actions 构建 x86_64-linux ISO。
 - 通用镜像 `iso`。
-- ASUS/ROG 选配镜像 `iso-rog`，额外启用 `asusd`、ROG Control Center、主线 `asus-armoury` 内核模块和 NVIDIA 开源内核模块，并关闭与 asusd 有平台电源配置竞争的 `power-profiles-daemon`。
-- 通用版和 ROG 版均固定在 Linux 7.3 内核系列（`linuxPackages_7_3`），不跟随 `linuxPackages_latest` 自动跳到后续系列。Nixpkgs 会从同一内核 package set 选择对应的 NVIDIA 内核驱动。
-- 因当前 OpenZFS 对 Linux 7.3 的支持状态不满足本镜像要求，配置只关闭 ZFS 文件系统支持，其余安装介质文件系统继续保留。需要 ZFS 的用户应另行构建与 ZFS 版本兼容的内核变体，不要直接把本镜像用于 ZFS 根分区。
+- ASUS/ROG 选配镜像 `iso-rog`，使用固定的 Linux 7.3 内核系列，启用主线 `asus-armoury` 模块及 NVIDIA 稳定驱动，并关闭与 `asusd` 有平台电源配置竞争的 `power-profiles-daemon`。
+- ROG 镜像明确固定到 `linuxPackages_7_3`，不依赖 `linuxPackages_latest` 的未来别名变化。由于 OpenZFS 内核模块可能尚未支持 7.3，ROG 镜像排除 ZFS；通用版保留原有 NixOS 默认内核与文件系统配置。
 - 默认构建 ROG 版本；可在手动运行 Actions 时选择 `generic`。
 - 使用官方 `installation-cd-minimal.nix` Live CD 模块；当前 Nixpkgs 的安装介质配置会通过 `installation-device.nix` 间接导入 `channel.nix`，因此不重复导入。
 - 将仓库源文件复制进 ISO 的 `/etc/nixos-cn-live`，便于离线查看。
@@ -29,8 +28,6 @@
 - Noctalia Shell：面板、启动器、控制中心、通知等。
 - greetd + tuigreet；Live 环境默认进入 Niri 会话。
 - Kitty、Foot、Thunar（含卷管理、缩略图和归档插件）、Yazi。
-- `Mod+Shift+D` 打开仓库预装的 Niri 原生显示设置 GUI，可调整分辨率、刷新率、缩放、旋转和多屏位置；应用前提供实时预览与倒计时回滚，确认后备份并校验 `config.kdl`，再写入持久配置。
-- `Mod+Shift+C` 打开 GNOME Calculator；`Mod+Shift+Space` 切换 Fcitx5 输入法开关。MPV 配有中文右键菜单、固定菜单字号和退出进程设置。
 - xwayland-satellite，补足 XWayland 应用兼容。
 - GTK 与 GNOME XDG Desktop Portal；文件选择器明确指定 GTK Portal。
 - Polkit GNOME Agent（systemd user service）、GNOME Keyring、Swaylock、Swayidle。
@@ -38,13 +35,13 @@
 ### 中文
 
 - `zh_CN.UTF-8`，同时保留 `en_US.UTF-8`。
-- Fcitx5 Wayland frontend；图形配置工具由当前 NixOS Fcitx5 模块生成的 `qt6Packages.fcitx5-with-addons` 提供（不单独引用已移除的 `fcitx5-configtool` 旧属性名）。
-- Fcitx5 Rime，显式提供 Rime 基础数据、Rime Ice、中文维基和萌娘百科词库；Niri 会话启动时执行 `fcitx5 -d`，并保留 Wayland 原生输入路径。`Mod+Shift+Space` 可切换输入法开关。萌娘百科词库采用 CC BY-NC-SA 3.0，项目仅对 `rime-moegirl` 单独放行 Nixpkgs 的 unfree 检查。
+- Fcitx5 Wayland frontend；另安装 `kdePackages.fcitx5-configtool`，可图形化检查输入法组件、方案与快捷键。
+- Fcitx5 Rime，预置 Rime Ice、中文维基和萌娘百科词库；提供可写的默认 Fcitx5 profile，并安装图形配置工具。萌娘百科词库采用 CC BY-NC-SA 3.0，项目仅对必要的 `rime-moegirl` 与 NVIDIA 驱动包单独放行 Nixpkgs 的 unfree 检查。
 - 默认 Rime schema 为雾凇全拼 `rime_ice`，并额外提供 `double_pinyin_flypy`（小鹤双拼）供切换。
 - **小鹤双拼不等于小鹤音形**：本镜像不声称预装了完整的小鹤音形形码/辅码方案；需要该方案时应单独选定并集成对应 Rime schema 与词库。
-- `rime-moegirl` 在 Nixpkgs 中被标记为 unfree，因为其中的萌娘百科数据采用 CC BY-NC-SA 3.0。项目通过 `allowUnfreePredicate` 仅允许 `rime-moegirl` 这一包，不全局开启 `allowUnfree`；使用、修改或再分发该词库时必须遵守非商业、署名和相同方式共享条款。详见 `docs/THIRD-PARTY-NOTICES.md`。
+- Nixpkgs 的 unfree 检查只通过 `allowUnfreePredicate` 精确放行 `rime-moegirl`（萌娘百科词库）和 ROG 版所需的 `nvidia-x11` 驱动包，不全局开启 `allowUnfree`。萌娘百科词库仍须遵守 CC BY-NC-SA 3.0 的署名、非商业和相同方式共享条件。详见 `docs/THIRD-PARTY-NOTICES.md`。
 - Noto CJK Sans/Serif、Noto Color Emoji、JetBrainsMono Nerd Font。
-- Wayland 环境变量按 Fcitx5/Niri 配置方式设置；保留 GTK 原生 Wayland text-input 路径，不全局强制 `GTK_IM_MODULE=fcitx`。
+- Wayland 环境变量按 Fcitx5/Niri 社区配置方式设置；不全局强制 `GTK_IM_MODULE=fcitx`，避免影响原生 text-input-v3 应用。
 - Niri 启动时启动 Fcitx5、文本/图片剪贴板监听与 Swayidle；15 分钟无操作或系统休眠前锁屏。
 
 ### 网络、音频、设备和工具
@@ -53,7 +50,7 @@
 - PipeWire、WirePlumber、PulseAudio 兼容层。
 - UPower、power-profiles-daemon（通用镜像）。
 - Clash Verge Rev 客户端预装，但默认不自动启动、不启用 TUN；不包含私人订阅。
-- Firefox、MPV（中文右键菜单、固定字号、退出后结束进程）、imv、GNOME Calculator、文件归档工具。
+- Firefox、MPV（中文右键菜单与更合适的菜单字号）、imv、GNOME Calculator、wdisplays 显示器设置工具及文件归档工具。
 - GParted、GNOME Disks、Btrfs/NTFS/exFAT/LVM/加密磁盘工具。
 - NVMe/SMART、PCI/USB、硬件信息和传感器诊断工具。
 - Git、Neovim、btop、fastfetch、fzf、ripgrep、fd、bat、eza 等。
@@ -62,12 +59,12 @@
 
 | 镜像 | 适用范围 | 额外内容 |
 |---|---|---|
-| `rog`（默认） | ASUS ROG / 部分 ASUS 笔记本 | Linux 7.3、asusd、ROG Control Center、asus-armoury、NVIDIA 稳定版驱动（开源内核模块） |
-| `generic` | 通用 x86_64 PC / 笔记本 | Linux 7.3、Niri 桌面、中文、网络、音频、维护工具；不启用 ASUS/NVIDIA 特定模块 |
+| `rog`（默认） | ASUS ROG / 部分 ASUS 笔记本 | 在通用功能上启用 Linux 7.3、`asus-armoury`、NVIDIA 稳定驱动和 `services.asusd`；该变体不包含 ZFS 内核模块 |
+| `generic` | 通用 x86_64 PC / 笔记本 | Niri 桌面、中文、网络、音频、维护工具 |
 
 ISO 文件名采用 `nixos-cn-live-<variant>-<nixos-label>-<architecture>.iso`，例如 `nixos-cn-live-rog-26.11.20261121.2786a2a-x86_64-linux.iso`。文件名直接区分 ROG 与通用版，不再使用容易混淆的 `nixos-minimal` 名称。
 
-ROG 镜像启用 NVIDIA 稳定版驱动与 Ada 支持的开源内核模块，但不预设 PRIME Offload/Sync、独显直连或 BIOS MUX。不同 Zephyrus 子型号的 PCI Bus ID 和显示连接拓扑不同；要配置 PRIME，仍需在目标机器用 `lspci -nn` 确认实际 Bus ID。驱动已纳入系统与 PRIME 显示输出路由是两件事。
+**ROG 镜像会安装 NVIDIA 稳定驱动，但不会猜测 RTX 4060 的 PCI Bus ID，也不会擅自启用 PRIME。** 不同 Zephyrus 子型号、BIOS 和 PCI 拓扑可能不同。先在目标机器读取 `lspci -nn`，再按 NixOS NVIDIA 文档补充 PRIME bus ID 和模式。
 
 ## 如何让 GitHub Actions 构建
 
@@ -148,26 +145,26 @@ modules/chinese/fcitx5.nix     Fcitx5 + Rime
 modules/desktop/               Niri、Portal、音频、蓝牙
 modules/network/               代理客户端
 modules/tools/                 Live 维护和开发工具
-modules/hardware/asus.nix      ASUS/ROG、asus-armoury、ROG Control Center
-modules/hardware/nvidia.nix    NVIDIA 稳定版驱动（ROG 变体）
+modules/hardware/asus.nix      ASUS/ROG 选配（Linux 7.3 / Armoury / NVIDIA）
 home/                          Home Manager 用户环境
 home/niri/config.kdl           Niri 键位与启动项
-home/mpv/                      MPV 中文右键菜单与播放配置
 .github/workflows/             GitHub Actions
 ```
 
 ## 修改建议
 
 - 更改时区：`modules/core/locale.nix`。
-- 更换/追加 Rime 词库：`modules/chinese/fcitx5.nix`；`rime-moegirl` 仅通过包级 `allowUnfreePredicate` 放行，使用和再分发受 CC BY-NC-SA 3.0 约束；切换默认方案：`home/default.nix` 中的 `schema_list`。
+- 更换/追加 Rime 词库：`modules/chinese/fcitx5.nix`；`rime-moegirl` 仅通过包级 `allowUnfreePredicate` 放行，使用和再分发受 CC BY-NC-SA 3.0 约束；ROG 版的 `nvidia-x11` 也仅按包名放行；切换默认方案：`home/default.nix` 中的 `schema_list`。Fcitx5 profile 首次创建为用户可写文件。
 - Niri 快捷键和启动项：`home/niri/config.kdl`。
 - Noctalia 主题和设置：`home/default.nix` 中 `programs.noctalia.settings`，具体键名以当前 Noctalia 文档/版本为准。
+- 显示器分辨率、刷新率和缩放：启动 `wdisplays`（快捷键 `Mod+Shift+D`）进行当前会话的输出调整；Niri 持久配置可按本机 `niri msg outputs` 给出的输出名称写入 `home/niri/config.kdl` 的 `output` 块。
+- MPV 菜单字号和中文菜单：`home/default.nix` 中 `mpv/menu.conf` 与 `mpv/script-opts/context_menu.conf`；菜单退出项使用 `quit 0`，并显式关闭 MPV idle/keep-open。
 - 自定义订阅：启动后在 Clash Verge Rev UI 导入，不应写入仓库。
-- NVIDIA：`modules/hardware/nvidia.nix` 仅由 ROG 变体启用；PRIME Bus ID 必须按具体硬件填写，不要猜测。
+- NVIDIA：ROG 版已启用稳定驱动和开源内核模块；只有在确认设备 PCI IDs 后才追加 PRIME Offload / Sync。
 
 ## 第三方词库授权
 
-Live ISO 默认包含 `rime-moegirl`。Nixpkgs 在当前锁定版本的包元数据中为它声明了两项授权：MIT（打包/转换工具）以及 CC BY-NC-SA 3.0（萌娘百科词条数据）。本项目没有将整套 Nixpkgs 的 unfree 检查关闭，而是只通过 `nixpkgs.config.allowUnfreePredicate` 对 `rime-moegirl` 单独放行。
+Live ISO 默认包含 `rime-moegirl`；ROG 版额外使用 `nvidia-x11` 专有驱动。项目没有关闭整套 Nixpkgs 的 unfree 检查，而是只通过 `nixpkgs.config.allowUnfreePredicate` 按包名放行 `rime-moegirl` 和 `nvidia-x11`。萌娘百科词条数据仍受 CC BY-NC-SA 3.0 的署名、非商业和相同方式共享条件约束；NVIDIA 驱动则遵循其随包许可。
 
 萌娘百科数据的使用和再分发须遵守 CC BY-NC-SA 3.0：署名、非商业使用，并在分享基于该材料制作的改编材料时采用相同或兼容的许可。公开提供免费 ISO 不等于自动取得商业使用权；请勿将包含该词库的镜像用于商业发行、付费产品或其他不符合该许可证“非商业”定义的用途。许可证详情及上游来源见 [`docs/THIRD-PARTY-NOTICES.md`](docs/THIRD-PARTY-NOTICES.md)。这不是法律意见；有商业用途需求时应移除该词库或另行取得授权。
 

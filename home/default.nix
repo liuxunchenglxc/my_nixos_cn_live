@@ -1,7 +1,5 @@
-{ lib, pkgs, inputs, ... }:
+{ pkgs, inputs, lib, ... }:
 let
-  # Fcitx5 updates the active input method in this profile. Seed it as a
-  # writable user file instead of an immutable Home Manager store symlink.
   fcitx5Profile = pkgs.writeText "fcitx5-profile" ''
     [Groups/0]
     Name=Default
@@ -9,24 +7,35 @@ let
     DefaultIM=rime
 
     [Groups/0/Items/0]
-    Name=rime
+    Name=keyboard-us
     Layout=
 
     [Groups/0/Items/1]
-    Name=keyboard-us
+    Name=rime
     Layout=
 
     [GroupOrder]
     0=Default
   '';
 
-  # Disable the dGPU notification toggle in ROG Control Center only.
-  # The app writes this RON file while running, so seed a writable user file.
   rogControlCenterConfig = pkgs.writeText "rog-control-center.cfg" ''
     (
-      notifications: (
-        enabled: false,
-      ),
+        run_in_background: true,
+        startup_in_background: false,
+        enable_tray_icon: true,
+        enable_autostart: false,
+        enable_global_shortcut: false,
+        ac_command: "",
+        bat_command: "",
+        dark_mode: true,
+        start_fullscreen: false,
+        fullscreen_width: 1920,
+        fullscreen_height: 1080,
+        notifications: (
+            enabled: true,
+            receive_notify_gfx: false,
+            receive_notify_gfx_status: false,
+        ),
     )
   '';
 in
@@ -59,51 +68,76 @@ in
 
   xdg.configFile."niri/config.kdl".source = ./niri/config.kdl;
 
-  # Fcitx5 profile is seeded by a writable activation file below, because
-  # Fcitx5 itself updates this file when the active engine changes.
+  # Fcitx5 updates this profile. Keep it writable instead of symlinking it
+  # into the read-only Nix store. Do not overwrite an existing user profile.
+  home.activation.installFcitx5Profile = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    profile="$HOME/.config/fcitx5/profile"
+    if [ -L "$profile" ]; then
+      $DRY_RUN_CMD rm -f "$profile"
+    fi
+    if [ ! -e "$profile" ]; then
+      $DRY_RUN_CMD mkdir -p "$(dirname "$profile")"
+      $DRY_RUN_CMD cp ${fcitx5Profile} "$profile"
+      $DRY_RUN_CMD chmod 0644 "$profile"
+    fi
+  '';
 
-  # Rime Ice full Pinyin is the first/default schema. Double Pinyin Flypy is
-  # also available for users who prefer Xiaohe Double Pinyin.
+  # Rime Ice full Pinyin is the default schema; Xiaohe double Pinyin remains
+  # available as an alternative. Learned data stays in the writable home.
   home.file.".local/share/fcitx5/rime/default.custom.yaml".text = ''
     patch:
-      # Load the upstream Rime Ice defaults (key bindings, punctuation,
-      # and schema presets), then expose full Pinyin and Xiaohe double Pinyin.
-      __include: rime_ice_suggestion:/
       schema_list:
         - schema: rime_ice
         - schema: double_pinyin_flypy
   '';
 
-  # MPV's upstream select/context-menu script reads these config files from
-  # ~/.config/mpv. Keep its tab-delimited menu out of a Nix multiline string.
-  xdg.configFile."mpv/mpv.conf".source = ./mpv/mpv.conf;
-  xdg.configFile."mpv/script-opts/context_menu.conf".source = ./mpv/context_menu.conf;
-  xdg.configFile."mpv/menu.conf".source = ./mpv/menu.conf;
-
-  # Fcitx5 writes its profile while changing engines. Replace only an old HM
-  # symlink, then seed a writable profile once and retain later user changes.
-  home.activation.prepareFcitx5Profile = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    $DRY_RUN_CMD mkdir -p "$HOME/.config/fcitx5"
-
-    if [ -L "$HOME/.config/fcitx5/profile" ]; then
-      $DRY_RUN_CMD rm -f "$HOME/.config/fcitx5/profile"
+  # Create this RON file only on first login. `enabled` is the master
+  # notification switch; keep it on and disable only the two dGPU events.
+  # The copy remains user-writable so the GUI can save later changes.
+  home.activation.configureRogDgpuNotifications = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    cfg="$HOME/.config/rog/rog-control-center.cfg"
+    if [ -L "$cfg" ]; then
+      $DRY_RUN_CMD rm -f "$cfg"
     fi
-    if [ ! -e "$HOME/.config/fcitx5/profile" ]; then
-      $DRY_RUN_CMD install -m 0644 "${fcitx5Profile}" "$HOME/.config/fcitx5/profile"
+    if [ ! -e "$cfg" ]; then
+      $DRY_RUN_CMD mkdir -p "$(dirname "$cfg")"
+      $DRY_RUN_CMD cp ${rogControlCenterConfig} "$cfg"
+      $DRY_RUN_CMD chmod 0644 "$cfg"
     fi
   '';
 
-  # ROGCC writes its own config while running. Seed it once as a normal
-  # writable file, and retain any subsequent user-side changes on activation.
-  home.activation.prepareRogControlCenterConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    $DRY_RUN_CMD mkdir -p "$HOME/.config/rog"
+  # mpv's built-in select.lua reads menu.conf from the user's mpv config dir.
+  # The tab characters below are intentional field separators.
+  xdg.configFile."mpv/menu.conf".text = ''
+    播放 / 暂停	cycle pause
+    停止播放	stop
+    前进 5 秒	seek 5
+    后退 5 秒	seek -5
+    切换全屏	cycle fullscreen
 
-    if [ -L "$HOME/.config/rog/rog-control-center.cfg" ]; then
-      $DRY_RUN_CMD rm -f "$HOME/.config/rog/rog-control-center.cfg"
-    fi
-    if [ ! -e "$HOME/.config/rog/rog-control-center.cfg" ]; then
-      $DRY_RUN_CMD install -m 0644 "${rogControlCenterConfig}" "$HOME/.config/rog/rog-control-center.cfg"
-    fi
+    播放列表	$playlist
+    视频轨道	$video-tracks
+    音频轨道	$audio-tracks
+    字幕轨道	$sub-tracks
+    章节	$chapters
+
+    截图	screenshot video
+    退出播放器	quit 0
+  '';
+
+  xdg.configFile."mpv/script-opts/context_menu.conf".text = ''
+    font_size=26
+    gap=0.25
+    padding_x=22
+    padding_y=12
+    scale_with_window=no
+    corner_radius=8
+  '';
+
+  xdg.configFile."mpv/mpv.conf".text = ''
+    osd-font="Noto Sans CJK SC"
+    idle=no
+    keep-open=no
   '';
 
   home.packages = with pkgs; [

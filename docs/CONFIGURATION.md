@@ -10,8 +10,6 @@
 | Nixpkgs unstable | `flake.nix` | Niri、Noctalia 和新桌面组件跟进较快；用 `flake.lock` 固定每次构建版本 |
 | Home Manager | `flake.nix`, `hosts/live.nix` | 把 Noctalia、终端和用户 dotfiles 纳入声明式配置 |
 | NixOS 官方 Live CD 模块 | `hosts/live.nix` | 基础启动、安装工具、自动识别硬件和安装介质支持 |
-| Linux 7.3.y | `modules/core/base.nix` | 两种镜像统一固定内核系列；避免 latest 别名未来跳转到 7.4 |
-| ZFS 禁用 | `modules/core/base.nix` | 当前 OpenZFS 与 7.3 内核支持范围不匹配；保留其他文件系统 |
 | 本地源码副本 | `hosts/live.nix` | `/etc/nixos-cn-live` 可在启动后离线查看项目源文件 |
 | CI | `.github/workflows/build-iso.yml` | Actions 获取 Flake 输入、验证、构建、上传 ISO、校验和与 lock 文件 |
 
@@ -46,13 +44,12 @@ Noctalia 已经提供面板、通知和启动器。再启动 Waybar、Mako 或�
 | zh_CN.UTF-8 + en_US.UTF-8 | `modules/core/locale.nix` | 中文 UI/英文环境兼容 |
 | Fcitx5 Wayland frontend | `modules/chinese/fcitx5.nix` | 输入法守护进程和 Wayland 输入协议 |
 | fcitx5-gtk | `modules/chinese/fcitx5.nix` | GTK/Fcitx5 集成 |
-| Fcitx5 图形配置工具 | NixOS `i18n.inputMethod` 模块提供的 `qt6Packages.fcitx5-with-addons` | 当前 Nixpkgs 的 Fcitx5 模块默认将 Qt 6 配置工具集成进 `fcitx5-with-addons`；不再单独引用已移除的旧属性名 |
+| Fcitx5 图形配置工具 | `modules/chinese/fcitx5.nix` | 使用 NixOS Fcitx5 模块默认集成的 `fcitx5-configtool`，用于检查输入法与 Rime 配置 |
 | fcitx5-rime | `modules/chinese/fcitx5.nix` | Rime 引擎 |
 | Rime Ice | `modules/chinese/fcitx5.nix`, `home/default.nix` | 雾凇全拼为默认方案；小鹤双拼作为可切换方案 |
 | 中文维基数据包 | `modules/chinese/fcitx5.nix` | 扩展中文词条；采用 FDL 1.3+ / CC-BY-SA 4.0 授权 |
 | 萌娘百科数据包 | `modules/chinese/fcitx5.nix` | 词条数据受 CC BY-NC-SA 3.0 约束；只对 `rime-moegirl` 单包放行 Nixpkgs unfree 检查 |
-| Fcitx5 profile | `home/default.nix` | 默认输入法设为 Rime，同时保留 US 键盘；Niri 会话启动时以 `fcitx5 -d` 启动守护进程 |
-| Rime data + schemas | `modules/chinese/fcitx5.nix` | 显式把基础 Rime 数据与 Rime Ice/附加词库编进镜像 |
+| Fcitx5 profile | `home/default.nix` | 默认输入法设为 Rime，同时保留 US 键盘 |
 | Noto CJK Sans/Serif | `modules/core/fonts.nix` | 中文界面和文档 |
 | Noto Color Emoji | `modules/core/fonts.nix` | Emoji 字形 |
 | JetBrainsMono Nerd Font | `modules/core/fonts.nix` | 终端和图标字形 |
@@ -73,7 +70,7 @@ Rime schema 区分如下：
 - `double_pinyin_flypy`：雾凇拼音提供的小鹤双拼，可在 Fcitx5 方案切换中选择。
 - 小鹤音形：不是小鹤双拼的别名；若需要完整形码/辅码输入，应单独集成其 schema、词库和所需脚本。本项目默认不宣称包含该方案。
 
-本项目包含 `rime-moegirl`。在当前锁定的 Nixpkgs 中，该包元数据同时声明 MIT（打包/转换工具）和 CC BY-NC-SA 3.0（萌娘百科词条数据），因此 Nixpkgs 将它标记为 unfree。项目在 `modules/chinese/fcitx5.nix` 中使用 `nixpkgs.config.allowUnfreePredicate` 仅放行 `rime-moegirl`，没有全局开启 `allowUnfree`。请遵守署名、非商业和相同方式共享条件；该词库不得用于商业发行。完整说明见 `docs/THIRD-PARTY-NOTICES.md`。
+本项目包含 `rime-moegirl`。在当前锁定的 Nixpkgs 中，该包元数据声明 MIT（打包/转换工具）和 CC BY-NC-SA 3.0（萌娘百科词条数据），因此 Nixpkgs 将它标记为 unfree。ROG 版还需要 `nvidia-x11` 驱动包。本项目通过 `nixpkgs.config.allowUnfreePredicate` 精确放行这两个包，不全局开启 `allowUnfree`。萌娘百科词条数据仍须遵守署名、非商业和相同方式共享条件。完整说明见 `docs/THIRD-PARTY-NOTICES.md`。
 
 ## 4. 网络、音频和外设
 
@@ -98,9 +95,8 @@ Rime schema 区分如下：
 | 用途 | 包 |
 |---|---|
 | 浏览器 | Firefox |
-| 文件、压缩、媒体 | Thunar、Thunar Archive Plugin、File Roller、MPV、imv、GNOME Calculator |
-| 显示器 | Niri Display Settings；通过 Niri IPC 预览并设置分辨率、刷新率、缩放、旋转和多屏位置，确认后安全写入 Niri KDL 配置 |
-| MPV | `home/mpv/`、`home/default.nix`；中文右键菜单、窗口/全屏固定字号；`quit` 与 `idle=no` 防止留下空闲实例 |
+| 文件、压缩、媒体 | Thunar、Thunar Archive Plugin、File Roller、MPV、imv |
+| 桌面辅助 | GNOME Calculator、wdisplays（Niri 当前会话显示设置） |
 | 分区和磁盘 | GParted、GNOME Disks、parted、gptfdisk |
 | 文件系统 | e2fsprogs、dosfstools、btrfs-progs、exfatprogs、ntfs3g |
 | 存储管理 | cryptsetup、lvm2、mdadm |
@@ -111,20 +107,24 @@ Rime schema 区分如下：
 
 ## 6. ASUS / ROG 变体
 
-`iso-rog` 启用 `asusd`、ROG Control Center、Linux 7.3 内核内的 `asus-armoury` 模块，以及与当前 kernelPackages 匹配的 NVIDIA 稳定版驱动/开源内核模块。ROG Control Center 的 UI dGPU 提示开关 `notifications.enabled` 被关闭；ROG Control Center 本身仍保留，Noctalia 的桌面通知不受影响。power-profiles-daemon 同时被停用，避免与 asusd 管理相同的 ACPI 平台电源接口。
+`iso-rog` 启用 `services.asusd.enable`、`programs.rog-control-center.enable` 和 `asusctl`，并停用 power-profiles-daemon。参考 asusctl 官方 NixOS 指南：asusd 自己管理 ACPI `platform_profile` 和 CPU EPP，不应让另一个电源配置 daemon 同时写入。
 
-NVIDIA 驱动包已安装，但 PRIME Offload/Sync、独显直连和 BIOS MUX 未预设。实际设备必须先读取 `lspci -nn`，根据显示连接拓扑填写 PCI Bus ID；不应根据“RTX 4060 Laptop”这个商品名推断 Bus ID。
+ROG 版使用 Linux 7.3、主线 `asus-armoury`，已安装 NVIDIA 稳定驱动和开源内核模块，但不启用 PRIME Offload/Sync。实际设备必须先读取 `lspci -nn`，再根据显示连接拓扑和 NixOS 官方 NVIDIA 文档填写 PCI Bus ID；不应根据“RTX 4060 Laptop”这个商品名推断 Bus ID。通用版不安装 NVIDIA 专有驱动。
 
 ## 7. 刻意不放入默认镜像的东西
 
 - 完整 KDE/GNOME 桌面：与 Niri 桌面栈重复，增加 ISO 体积。
 - Waybar、Mako、Wofi：Noctalia 已经覆盖相同职责。
 - Steam、CUDA、Docker：面向日常安装后的主机，不属于通用 Live 维护环境的基础需求。
-- PRIME Offload/Sync 与独显直连：必须按目标笔记本 PCI 拓扑配置；ROG 版已预装 NVIDIA 驱动。
+- NVIDIA PRIME Offload / Sync：必须按目标笔记本 PCI 拓扑配置；ROG 版已预装稳定驱动。
 - 个人代理订阅和密钥：绝不写进公开仓库和公开构建产物。
 - 自动分区/一键安装器：当前镜像是可用桌面型 Live 环境，不会自动格式化硬盘。
 
 
-## Linux 7.3 kernel and filesystem support
+## ROG image, Linux 7.3, NVIDIA, Armoury, and ZFS
 
-Both ISO variants use `pkgs.linuxPackages_7_3`. `boot.kernelPackages` also selects matching kernel-bound packages such as NVIDIA modules, so the ROG image does not mix driver and kernel package sets. Linux 7.3 does not match the current OpenZFS support range; the configuration disables only ZFS while retaining the other install-media filesystem support. A future kernel-family migration must re-check ASUS Armoury and NVIDIA compatibility.
+The ROG variant pins `boot.kernelPackages` to `pkgs.linuxPackages_7_3`, rather than the moving `linuxPackages_latest` alias. This keeps the image on the requested 7.3 kernel series while still receiving stable point releases from the current Nixpkgs revision. The in-tree `asus-armoury` module is part of Linux 6.19 and newer and is explicitly loaded by the ROG module.
+
+The ROG image enables the proprietary NVIDIA stable driver with the open kernel module. The package is selected from `config.boot.kernelPackages.nvidiaPackages.stable`, so it is built against the same kernel package set. PRIME Offload/Sync is deliberately left unconfigured until the actual laptop's PCI Bus IDs are measured.
+
+OpenZFS may not yet support the Linux 7.3 ABI in the selected Nixpkgs revision. The ROG Live image therefore explicitly omits ZFS rather than marking a broken `zfs-kernel` package as allowed. The generic variant retains its original default LTS kernel and filesystem support. See `docs/ROG-HARDWARE.md`.

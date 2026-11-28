@@ -13,8 +13,6 @@ in
     # Keep manual launch; do not autostart an extra tray process in the Live session.
     programs.rog-control-center.autoStart = false;
     services.power-profiles-daemon.enable = lib.mkForce false;
-    
-    boot.kernelPackages = pkgs.linuxPackages_latest;
 
     boot.kernelModules = [ "asus-armoury" ];
   };

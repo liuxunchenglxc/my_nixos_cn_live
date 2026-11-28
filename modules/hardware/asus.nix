@@ -14,20 +14,8 @@ in
     programs.rog-control-center.autoStart = false;
     services.power-profiles-daemon.enable = lib.mkForce false;
     
-    boot.kernelPackages = lib.mkForce pkgs.linuxPackages_7_2;
+    boot.kernelPackages = pkgs.linuxPackages_latest;
 
     boot.kernelModules = [ "asus-armoury" ];
-    boot.supportedFilesystems = lib.mkForce [
-      "ext2"
-      "ext3"
-      "ext4"
-      "btrfs"
-      "cifs"
-      "f2fs"
-      "ntfs"
-      "vfat"
-      "xfs"
-      "zfs"
-    ];
   };
 }

@@ -18,14 +18,7 @@
     ];
   };
 
-  # Pin the live system to the maintained 7.3.y series rather than the
-  # moving linuxPackages_latest alias (which will eventually advance to 7.4).
-  boot.kernelPackages = pkgs.linuxPackages_7_3;
-
-  # The current nixpkgs OpenZFS package does not support the 7.3 series.
-  # Disable only ZFS; keep all other filesystem support inherited from the
-  # official installation-media profile.
-  boot.supportedFilesystems.zfs = lib.mkForce false;
+  boot.kernelPackages = pkgs.linuxPackages_latest;
 
   hardware.enableRedistributableFirmware = true;
   hardware.graphics.enable = true;

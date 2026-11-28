@@ -1,53 +1,52 @@
 # ASUS ROG / Zephyrus 硬件说明
 
-ROG 版只是通用 Live 镜像 + ASUS `asusd` 控制模块，不代表为某一台 ROG 自动配置好了全部 GPU 功能。
+ROG 变体在通用 Live 系统的基础上启用 ASUS 用户态控制、主线 Armoury 内核驱动和 NVIDIA 驱动。配置面向带 Intel 核显与 RTX 40 系列独显的 ROG 笔记本；不会猜测 PCI Bus ID、显示路由或 BIOS MUX 状态。
 
-## 已启用内容
+## 内核与 ZFS
 
-- `services.asusd.enable = true`。
-- `pkgs.asusctl` 工具。
-- 不覆盖 `boot.kernelPackages`：沿用 NixOS/Nixpkgs 默认内核。对本项目当前锁定的 Nixpkgs 修订，`pkgs.linuxPackages` / `linux_default` 指向 Linux 6.18 LTS；`linuxPackages_latest` 则指向 7.3.x。
-- 强制关闭 `services.power-profiles-daemon`，避免 asusd 与另一个 daemon 同时写 platform profile / EPP。
-- 沿用官方 `installation-cd-minimal.nix` 的文件系统支持配置，不再为规避非 LTS 内核的 ZFS 不兼容而手工排除 ZFS。当前锁定 Nixpkgs 的 OpenZFS 2.4.4 包元数据声明的内核支持范围为 4.18 至 7.2，因此 Linux 6.18 落在其范围内。
+- 通用版和 ROG 版统一使用 `pkgs.linuxPackages_7_3`，锁定 Linux 7.3.y 系列，而不是让 `linuxPackages_latest` 在未来自动跳到 7.4。
+- ROG 变体对内核配置显式设置 `ASUS_WMI = module` 与 `ASUS_ARMOURY = module`，并在启动时加载 `asus-armoury`。该驱动是 Linux 主线内核的一部分，不是 DKMS 或单独的用户态安装包。
+- `ASUS_ARMOURY` 依赖 `ASUS_WMI`；相关 Kconfig 选项会由内核配置依赖关系处理。可用 `modinfo asus-armoury` 与 `lsmod` 检查最终镜像是否包含并加载模块。
+- 当前 OpenZFS 2.4.4 的内核支持范围未覆盖 Linux 7.3，因此只禁用 `boot.supportedFilesystems.zfs`。ext4、Btrfs、NTFS、exFAT、FAT、XFS 等其他文件系统支持仍保留。此 ISO 不适合作为 ZFS 安装/救援介质。
+- Linux 7.3 是固定的主线稳定系列而非 LTS。系列维护结束后，Nixpkgs 可能移除对应 package set；更新仓库时应迁移到届时仍受维护的内核系列。精确点版本由 Flake 锁定的 Nixpkgs revision 决定。
 
-## 为什么选择 LTS，而不是 linuxPackages_latest
+## 已启用功能
 
-本项目面向 2023 年前后的 Intel Zephyrus。没有证据表明这台机器仅因为是 ROG 就必须使用 7.3.x。采用 NixOS 默认的最新 LTS，能避免不必要地引入快速变化的内核 ABI 和与外置内核模块的兼容问题，也避免把 ZFS 推到 OpenZFS 暂不支持的内核版本。
+- `services.asusd.enable = true`：启动 ASUS 用户态控制服务。
+- `programs.rog-control-center.enable = true`：将 ROG Control Center 放入系统；`autoStart = false`，不会在登录时额外自动打开窗口。
+- `services.power-profiles-daemon` 被强制关闭，避免与 asusd 同时写入 `platform_profile` 和 CPU EPP。
+- `asus-armoury` 主线内核模块；它暴露的具体属性仍取决于笔记本型号、BIOS/EC 固件和硬件能力。
+- NVIDIA 驱动使用当前 `boot.kernelPackages.nvidiaPackages.stable`，并启用 Ada 世代显卡可用的开源内核模块与 DRM modesetting。
+- ROG Control Center 的 `~/.config/rog/rog-control-center.cfg` 将 `notifications.enabled` 设为 `false`。该字段对应应用设置界面里的 dGPU 状态通知开关；ROG Control Center 本身仍可手动启动，Noctalia 的桌面通知不受影响。Home Manager 只在首次创建时写入默认配置，后续保留用户修改。
 
-需要区分 ASUS 上游当前 `asusctl` 文档的要求：其当前指南把 Linux 6.19+ 作为完整支持基线，特别是 `asus-armoury` 驱动及相关 TDP/新式 Armoury 功能从 6.19 开始进入主线。因此本项目的 6.18 LTS 配置不承诺这些新功能。它仍包含 `asusd`/`asusctl`，用于探测和尝试设备已有的 ASUS WMI 功能；实际可用性取决于型号、BIOS/EC 固件和驱动接口。
+## NVIDIA 驱动与 PRIME 的边界
 
-对本机较实际的预期：
+驱动包已进入 ROG 系统，且 NVIDIA 内核模块来自与运行内核相同的 `boot.kernelPackages`。这不等于 PRIME 或独显直连已完成配置：
 
-- 键盘背光、充电阈值、平台电源模式等传统接口，应按实际 sysfs/WMI 支持逐项测试。
-- ASUS Linux FAQ 指出，独立自定义风扇曲线目前只支持 Ryzen ROG 笔记本；你的 i9 Intel 机型不应预期通过 `asusctl` 得到这项功能。
-- 若后续确实需要 `asus-armoury` 的 TDP/新式 Armoury 功能，再单独建立非 LTS 测试变体，并同时验证 ZFS、NVIDIA 和所有内核模块；不要把 `linuxPackages_latest` 无条件设成默认值。
+- 不自动填写 `hardware.nvidia.prime` 的 Bus ID。
+- 不切换 BIOS MUX / 独显直连模式。
+- 不擅自设置 PRIME Offload 或 Sync。
 
-## 未自动启用内容
-
-- NVIDIA 专有驱动。
-- PRIME Offload / Sync。
-- `hardware.nvidia.prime` Bus ID。
-- 独显直连模式或 BIOS 图形模式切换。
-- 自定义风扇曲线和键盘背光策略。
-
-原因是 RTX 4060 Laptop 的 PCI Bus ID、固件能力和显示连接拓扑因具体 Zephyrus 型号而异。配置前请在目标设备运行：
+在目标笔记本上先运行：
 
 ```bash
 lspci -nn | grep -E 'VGA|3D|Display'
+lsmod | grep -E 'nvidia|asus_armoury|asus_wmi'
 nvidia-smi
 ```
 
-如果 NVIDIA 驱动未加载，`nvidia-smi` 可能不可用；`lspci -nn` 仍可确认 PCI 设备。再依据 NixOS 官方 NVIDIA 文档确认驱动版本、open kernel module 选择、PRIME bus IDs 和 modesetting 选项。
+`nvidia-smi` 只有在驱动模块成功加载并与设备匹配后才能工作。若需要 PRIME Offload/Sync，应以 `lspci -nn` 的实际 PCI 地址为依据，再补充相应配置。Niri 与 NVIDIA 的组合还应在实机上测试 modesetting、渲染和休眠/唤醒，不要把驱动进入系统闭包视为图形链路已完全验收。
 
-## 使用注意
-
-ROG 版 Live 镜像在目标机器启动后，先检查：
+## 推荐验收
 
 ```bash
 uname -r
 asusctl --version
 asusctl profile list
 systemctl status asusd
+modinfo asus-armoury
+lsmod | grep -E 'asus_armoury|asus_wmi'
+nvidia-smi
 ```
 
-不要同时再启用 power-profiles-daemon 或 tuned 来管理同一套平台电源策略。键盘背光和电池充电阈值应按具体机型逐项测试，不要在通用 ISO 中假定每个接口都存在。
+不要同时启用 power-profiles-daemon 或 tuned 来管理同一套平台电源策略。风扇曲线、键盘背光、充电阈值和 TDP 应按具体机型逐项测试；驱动已安装不代表所有 ASUS WMI 接口都受该型号支持。

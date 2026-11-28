@@ -14,6 +14,7 @@
     ../modules/network/proxy.nix
     ../modules/tools/live-tools.nix
     ../modules/hardware/asus.nix
+    ../modules/hardware/nvidia.nix
   ];
 
   # Home Manager owns the live user's desktop and dotfiles. The same modules

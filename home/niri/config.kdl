@@ -57,6 +57,9 @@ binds {
   Mod+Return { spawn "kitty"; }
   Mod+Shift+Return { spawn "foot"; }
   Mod+E { spawn "thunar"; }
+  Mod+Shift+D { spawn "niri-display-settings"; }
+  Mod+Shift+C { spawn "gnome-calculator"; }
+  Mod+Shift+Space { spawn "fcitx5-remote" "-t"; }
   Mod+B { spawn "firefox"; }
   Mod+Space { spawn-sh "noctalia msg panel-toggle launcher"; }
   Mod+S { spawn-sh "noctalia msg panel-toggle control-center"; }

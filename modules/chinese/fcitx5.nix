@@ -13,14 +13,17 @@
       addons = with pkgs; [
         fcitx5-gtk
         (fcitx5-rime.override {
-          rimeDataPkgs = [ rime-ice rime-zhwiki rime-moegirl ];
+          # Keep the base Rime data as well as the preconfigured schemas.
+          # The schemas alone are not a substitute for the engine's base data.
+          rimeDataPkgs = [ rime-data rime-ice rime-zhwiki rime-moegirl ];
         })
       ];
     };
   };
 
-  # Wayland-native text-input is preferred. Do not globally force
-  # GTK_IM_MODULE=fcitx: that can break GTK applications using text-input-v3.
+  # Keep GTK on its native Wayland text-input path. The NixOS Fcitx5 module
+  # supplies XMODIFIERS and Qt integration; forcing GTK_IM_MODULE globally can
+  # break native GTK Wayland input on compositors using text-input-v3.
   environment.sessionVariables = {
     XMODIFIERS = "@im=fcitx";
     QT_IM_MODULES = "wayland;fcitx";

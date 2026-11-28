@@ -29,6 +29,13 @@
     # Use the upstream Cachix branch, as recommended by Noctalia.
     # Do not add inputs.noctalia.inputs.nixpkgs.follows = "nixpkgs".
     noctalia.url = "github:noctalia-dev/noctalia/cachix";
+
+    # A Niri-native display settings GUI. It talks to Niri's own output IPC
+    # instead of wlroots-only wlr-output-management protocols.
+    niri-display-settings = {
+      url = "github:SHORiN-KiWATA/niri-display-settings";
+      flake = false;
+    };
   };
 
   outputs = inputs@{ self, nixpkgs, home-manager, ... }:
@@ -44,6 +51,7 @@
             ./hosts/live.nix
             ({ lib, ... }: {
               nixosCn.hardware.asus.enable = lib.mkForce asusSupport;
+              nixosCn.hardware.nvidia.enable = lib.mkForce asusSupport;
             })
           ];
         };

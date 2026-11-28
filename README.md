@@ -2,9 +2,7 @@
 
 **中文优先的 NixOS Live ISO：Niri + Noctalia + Fcitx5/Rime + PipeWire + NetworkManager。**
 
-这个仓库的目标不是提供几份零散 dotfiles，而是通过 GitHub Actions 在云端把系统、桌面、中文输入法、常用工具和运行时依赖构建进一个可启动 ISO。下载 ISO 后，Live 桌面中的主要软件不需要在启动时从 GitHub 下载。
-
-> 当前仓库是完整的项目配置和 CI 构建定义，但本次交付环境没有 Nix CLI / 外网，故没有在这里实际执行 NixOS ISO 构建，也没有伪称已经通过真实构建测试。第一次 GitHub Actions 构建是必要的 Nix 求值与构建验证。
+这个仓库的目标通过 GitHub Actions 在云端把系统、桌面、中文输入法、常用工具和运行时依赖构建进一个可启动 ISO。下载 ISO 后，Live 桌面中的主要软件不需要在启动时从 GitHub 下载。
 
 项目自身的配置、脚本与工作流采用 GNU AGPL-3.0；随 Live ISO 分发的第三方软件和词库仍分别适用其上游许可证，尤其 `rime-moegirl` 词库受 CC BY-NC-SA 3.0 限制。详见 `LICENSE` 与 `docs/THIRD-PARTY-NOTICES.md`。
 
@@ -15,8 +13,8 @@
 - NixOS Flakes，输入通过 `flake.lock` 固定。
 - GitHub Actions 构建 x86_64-linux ISO。
 - 通用镜像 `iso`。
-- ASUS/ROG 选配镜像 `iso-rog`，使用固定的 Linux 7.3 内核系列，启用主线 `asus-armoury` 模块及 NVIDIA 稳定驱动，并关闭与 `asusd` 有平台电源配置竞争的 `power-profiles-daemon`。
-- ROG 镜像明确固定到 `linuxPackages_7_3`，不依赖 `linuxPackages_latest` 的未来别名变化。由于 OpenZFS 内核模块可能尚未支持 7.3，ROG 镜像排除 ZFS；通用版保留原有 NixOS 默认内核与文件系统配置。
+- ASUS/ROG 选配镜像 `iso-rog`，使用固定的 Linux 7.2 内核系列，启用主线 `asus-armoury` 模块及 NVIDIA 稳定驱动，并关闭与 `asusd` 有平台电源配置竞争的 `power-profiles-daemon`。
+- ROG 镜像明确固定到 `linuxPackages_7_2`，不依赖 `linuxPackages_latest` 的未来别名变化。通用版保留原有 NixOS 默认内核与文件系统配置。
 - 默认构建 ROG 版本；可在手动运行 Actions 时选择 `generic`。
 - 使用官方 `installation-cd-minimal.nix` Live CD 模块；当前 Nixpkgs 的安装介质配置会通过 `installation-device.nix` 间接导入 `channel.nix`，因此不重复导入。
 - 将仓库源文件复制进 ISO 的 `/etc/nixos-cn-live`，便于离线查看。
@@ -59,12 +57,10 @@
 
 | 镜像 | 适用范围 | 额外内容 |
 |---|---|---|
-| `rog`（默认） | ASUS ROG / 部分 ASUS 笔记本 | 在通用功能上启用 Linux 7.3、`asus-armoury`、NVIDIA 稳定驱动和 `services.asusd`；该变体不包含 ZFS 内核模块 |
+| `rog`（默认） | ASUS ROG / 部分 ASUS 笔记本 | 在通用功能上启用 Linux 7.2、`asus-armoury`、NVIDIA 稳定驱动和 `services.asusd` |
 | `generic` | 通用 x86_64 PC / 笔记本 | Niri 桌面、中文、网络、音频、维护工具 |
 
 ISO 文件名采用 `nixos-cn-live-<variant>-<nixos-label>-<architecture>.iso`，例如 `nixos-cn-live-rog-26.11.20261121.2786a2a-x86_64-linux.iso`。文件名直接区分 ROG 与通用版，不再使用容易混淆的 `nixos-minimal` 名称。
-
-**ROG 镜像会安装 NVIDIA 稳定驱动，但不会猜测 RTX 4060 的 PCI Bus ID，也不会擅自启用 PRIME。** 不同 Zephyrus 子型号、BIOS 和 PCI 拓扑可能不同。先在目标机器读取 `lspci -nn`，再按 NixOS NVIDIA 文档补充 PRIME bus ID 和模式。
 
 ## 如何让 GitHub Actions 构建
 
@@ -79,48 +75,6 @@ ISO 文件名采用 `nixos-cn-live-<variant>-<nixos-label>-<architecture>.iso`�
 
 ISO 内部的 Nix Store 使用 SquashFS 压缩；Actions 使用 `actions/upload-artifact@v7.0.2`，并对 ISO 设置 `archive: false`，让 Artifact 直接保存原始 ISO，不再套一层 ZIP（单文件直传能力从该 Action 的 v7 开始提供）。除 ISO 外的构建资料和完整源代码快照单独打成一个 ZIP，再以单文件直传方式上传。推送到 `main`、Pull Request 和创建 `v*` 标签时均默认构建 `rog`。如需通用镜像，可在手动运行工作流时选择 `generic`。版本标签还会尝试发布 Release；如果 ISO 超过约 1.9 GB，则只发布元数据 ZIP，原始 ISO 仍保留在 Actions Artifacts。
 
-### 第一次构建后的重要步骤：保存 flake.lock
-
-ZIP 未附带 `flake.lock`，因为 lock 文件必须由 Nix 根据实际解析到的输入修订和内容哈希生成，手工编造哈希不可靠。第一次 Actions 会执行 `nix flake lock`，并把生成的 `flake.lock` 一并放进 Artifact。
-
-**请将第一次成功构建 Artifact 中的 `flake.lock` 下载并提交回仓库。** 后续构建就会使用固定输入版本；只有主动运行 `nix flake update` 才更新依赖。不要长期依赖每次 CI 自动生成一个全新的 lock 文件。
-
-## 本地构建
-
-在已安装 Nix、支持 Flakes 的 Linux 环境中：
-
-```bash
-# 默认构建 ASUS/ROG 选配镜像
-./scripts/build-iso.sh
-
-# 如需通用镜像
-./scripts/build-iso.sh generic
-```
-
-构建产物在 `result/iso/`，名称以 `nixos-cn-live-rog-` 或 `nixos-cn-live-generic-` 开头。也可以直接运行：
-
-```bash
-# 默认输出 ROG 镜像
-nix build .# -L
-
-# 显式选择通用镜像
-nix build .#iso -L
-```
-
-首次使用会自动生成 `flake.lock`。如需可重复构建，请提交它。
-
-## 写入 U 盘
-
-先核实目标设备名称，再写入。下面操作会彻底覆盖整个目标设备：
-
-```bash
-lsblk -o NAME,SIZE,MODEL,TYPE,MOUNTPOINTS
-sha256sum -c SHA256SUMS
-sudo ./scripts/write-usb-linux.sh ./nixos-cn-live-*.iso /dev/sdX
-```
-
-将 `/dev/sdX` 换成实际整块 U 盘设备，**不要填分区**（例如 `/dev/sdX1`）。也可以使用 Rufus、balenaEtcher 或 Fedora Media Writer。
-
 ## Live 登录与安全说明
 
 - Live 用户：`nixos`。
@@ -129,12 +83,6 @@ sudo ./scripts/write-usb-linux.sh ./nixos-cn-live-*.iso /dev/sdX
 - 这是方便现场使用的临时 Live 账户，不是安全的多用户系统。不要在公开环境中长期运行它；安装后的系统应创建自己的用户和密码。
 - 代理客户端已安装但不会自动连接。首次启动后导入自己的配置/订阅；不要把订阅 URL、UUID、密码、API token 放入公开 Git 仓库或公开 ISO。
 - Live 环境的用户目录和运行时修改不应被视为持久化存储；需要保留的数据请保存到外部磁盘。
-
-## 网络依赖边界
-
-构建阶段由 GitHub Actions 获取 Flake 输入和软件包，依赖海外 CI 的网络可达性。ISO 启动后，预装进 ISO 闭包的软件可离线启动，但以下行为仍然需要网络：访问网站、更新 Flake、安装未预装软件、下载新的软件包或代理订阅。仓库配置了 MirrorZ/CERNET、USTC 与官方 NixOS 缓存作为 substituters；镜像可用性和同步延迟会变化。
-
-Flake 输入最初仍通过 GitHub 获取；第一次成功构建后，应将 `flake.lock` 保存到仓库，并保留 ISO Artifact。若未来 GitHub 无法访问，已经下载的 ISO 不受影响；重建则需要本地保留完整源代码、Flake 输入和 Nix Store 闭包，或使用自己的 Git/二进制缓存镜像。
 
 ## 主要模块位置
 
@@ -161,20 +109,3 @@ home/niri/config.kdl           Niri 键位与启动项
 - MPV 菜单字号和中文菜单：`home/default.nix` 中 `mpv/menu.conf` 与 `mpv/script-opts/context_menu.conf`；菜单退出项使用 `quit 0`，并显式关闭 MPV idle/keep-open。
 - 自定义订阅：启动后在 Clash Verge Rev UI 导入，不应写入仓库。
 - NVIDIA：ROG 版已启用稳定驱动和开源内核模块；只有在确认设备 PCI IDs 后才追加 PRIME Offload / Sync。
-
-## 第三方词库授权
-
-Live ISO 默认包含 `rime-moegirl`；ROG 版额外使用 `nvidia-x11` 专有驱动。项目没有关闭整套 Nixpkgs 的 unfree 检查，而是只通过 `nixpkgs.config.allowUnfreePredicate` 按包名放行 `rime-moegirl` 和 `nvidia-x11`。萌娘百科词条数据仍受 CC BY-NC-SA 3.0 的署名、非商业和相同方式共享条件约束；NVIDIA 驱动则遵循其随包许可。
-
-萌娘百科数据的使用和再分发须遵守 CC BY-NC-SA 3.0：署名、非商业使用，并在分享基于该材料制作的改编材料时采用相同或兼容的许可。公开提供免费 ISO 不等于自动取得商业使用权；请勿将包含该词库的镜像用于商业发行、付费产品或其他不符合该许可证“非商业”定义的用途。许可证详情及上游来源见 [`docs/THIRD-PARTY-NOTICES.md`](docs/THIRD-PARTY-NOTICES.md)。这不是法律意见；有商业用途需求时应移除该词库或另行取得授权。
-
-## 重要限制
-
-本项目面向 x86_64-linux。Nixpkgs `nixos-unstable`、Noctalia `cachix` 分支和部分包的接口会变化；仓库刻意选用上游公开文档所示的模块/API，但仍需要依赖实际的 `flake.lock` 和 CI 构建验证。第一次运行若有包属性或模块选项变化，应根据 Actions 日志与上游文档修正，而不是盲目替换为猜测的选项。
-
-当前默认 Rime 方案是雾凇全拼，另附小鹤双拼。若需要的是“小鹤音形”（包含形码/辅码编码规则），应另行集成完整方案；不要把双拼方案误称为音形。
-
-
-## Build caches: GitHub Actions vs Live CD
-
-GitHub-hosted Actions use upstream binary caches; the generated Live system uses domestic mirrors with upstream fallbacks. See [docs/BUILD-CACHES.md](docs/BUILD-CACHES.md) for the separation and verification commands.

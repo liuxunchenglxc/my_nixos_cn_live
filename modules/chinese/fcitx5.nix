@@ -7,6 +7,7 @@ let
     owner = "Mintimate";
     repo = "oh-my-rime";
     rev = "0cf3d63c61d07a84834c031bad4ef8ac39b322d0";
+    hash = "sha256-vi9JMdSN3vdkHwVowTsJ1EEvYcaH92cb/VM47m8kRfY=";
   };
 
   # Wanxiang grammar model

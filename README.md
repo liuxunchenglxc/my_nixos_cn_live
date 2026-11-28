@@ -18,3 +18,204 @@ home/                          Home Manager 用户环境
 home/niri/config.kdl           Niri 键位与启动项
 .github/workflows/             GitHub Actions
 ```
+
+## 预装软件与系统配置
+
+### 1. 桌面环境
+
+| 软件 | 用途 |
+|---|---|
+| Niri | Wayland 平铺式窗口管理器 |
+| Noctalia Shell | 桌面面板、应用启动器、控制中心、通知、系统托盘 |
+| greetd + tuigreet | 登录管理器，默认自动进入 Live 桌面 |
+| Kitty | GPU 加速终端模拟器 |
+| Foot | 轻量级 Wayland 终端 |
+| Thunar | 文件管理器 |
+| Yazi | 终端文件管理器 |
+| LibreWolf | Web 浏览器 |
+| GNOME Calculator | 计算器 |
+| Wdisplays | 显示器配置工具 |
+
+桌面辅助组件：
+- xwayland-satellite：XWayland 应用兼容。
+- xdg-desktop-portal-gtk：GTK 文件选择器。
+- xdg-desktop-portal-gnome：GNOME Portal 集成。
+- Polkit GNOME Agent：图形化权限认证。
+- GNOME Keyring：密钥与凭据管理。
+- Swaylock：屏幕锁定。
+- Swayidle：空闲检测与自动锁屏。
+
+### 2. 中文输入与字体
+
+**输入法：Fcitx5 + Rime**
+
+- Fcitx5 GTK：GTK 应用输入法支持。
+- Fcitx5 Rime：Rime 输入引擎。
+- 薄荷输入法方案：默认输入方案。
+
+**字体：**
+- Noto Sans CJK：思源黑体系列兼容字体。
+- Noto Serif CJK：思源宋体系列兼容字体。
+- Noto Color Emoji：彩色 Emoji。
+- JetBrainsMono Nerd Font：编程字体及 Nerd Font 图标。
+
+默认配置中文无衬线、中文衬线、等宽及 Emoji 字体。
+
+### 3. 网络与蓝牙
+
+| 软件 / 服务 | 用途 |
+|---|---|
+| NetworkManager | 网络连接管理 |
+| BlueZ | 蓝牙协议栈 |
+| Blueman | 蓝牙图形管理工具 |
+| Clash Verge Rev | 网络代理客户端 |
+
+Clash Verge Rev 已预装，默认不自动启动、不启用 TUN，需要用户自行导入代理配置。
+
+### 4. 音频与电源管理
+
+**音频系统：**
+- PipeWire：音频服务。
+- WirePlumber：音频会话管理。
+- PulseAudio 兼容层。
+- ALSA：音频设备支持。
+- Pavucontrol：音量及音频设备管理。
+- Playerctl：媒体播放控制。
+
+**电源与设备管理：**
+- UPower：电源状态管理。
+- power-profiles-daemon：电源性能模式管理（通用版）。
+- UDisks2：磁盘设备管理。
+- GVfs：桌面文件系统集成。
+- RTKit：实时调度权限支持。
+
+### 5. 多媒体与桌面工具
+
+| 软件 | 用途 |
+|---|---|
+| MPV | 视频播放器 |
+| imv | 图片查看器 |
+| File Roller | 压缩文件管理 |
+| Tumbler | 文件缩略图生成 |
+| Grim | Wayland 截图 |
+| Slurp | 截图区域选择 |
+| wl-clipboard | Wayland 剪贴板 |
+| cliphist | 剪贴板历史管理 |
+| Brightnessctl | 屏幕亮度控制 |
+
+### 6. 磁盘与文件系统维护
+
+**图形化工具：**
+- GParted：磁盘分区管理。
+- GNOME Disks：磁盘及存储设备管理。
+- Thunar Volume Manager：文件管理器中的卷管理。
+
+**文件系统与磁盘工具：**
+- Parted、GPT fdisk：分区管理。
+- dosfstools：FAT 文件系统。
+- e2fsprogs：Ext 文件系统。
+- btrfs-progs：Btrfs 文件系统。
+- exfatprogs：exFAT 文件系统。
+- ntfs3g：NTFS 文件系统。
+- cryptsetup：磁盘加密管理。
+- lvm2：逻辑卷管理。
+- mdadm：软件 RAID 管理。
+- smartmontools：磁盘 SMART 检测。
+- nvme-cli：NVMe 设备管理。
+
+### 7. 硬件检测与诊断
+
+| 软件 | 用途 |
+|---|---|
+| pciutils | PCI 设备信息 |
+| usbutils | USB 设备信息 |
+| lshw | 硬件信息查询 |
+| dmidecode | BIOS / SMBIOS 信息 |
+| lm_sensors | 温度、电压及风扇传感器 |
+| brightnessctl | 屏幕亮度管理 |
+
+### 8. 终端与开发工具
+
+| 软件 | 用途 |
+|---|---|
+| Fish | 交互式 Shell，提供命令解析、补全及历史记录 |
+| Starship | 跨 Shell 的可定制命令行提示符 |
+| Neovim | 文本编辑器 |
+| Git | 版本控制 |
+| btop | 系统资源监控 |
+| fastfetch | 系统信息展示 |
+| fzf | 模糊搜索 |
+| ripgrep | 高性能文本搜索 |
+| fd | 文件搜索 |
+| bat | 增强型文件查看器 |
+| eza | 增强型目录列表 |
+| jq | JSON 处理 |
+| curl / wget | 网络下载工具 |
+| zip / unzip | 压缩文件处理 |
+| file | 文件类型识别 |
+| VSCode | 代码编辑器，默认安装中文环境、常见插件与Python环境 |
+
+### 9. 系统与硬件配置
+
+**基础系统：**
+- NixOS Flakes。
+- Home Manager 用户环境管理。
+- x86_64-linux 架构。
+- Nix Command 与 Flakes 功能启用。
+- 国内 Nix Binary Cache 优先，官方缓存作为回退。
+- 可分发固件支持。
+- OpenGL / Vulkan 图形支持，包含 32-bit 图形库。
+
+**中文与区域设置：**
+- 默认语言：zh_CN.UTF-8。
+- 保留 en_US.UTF-8。
+- 默认时区：Asia/Shanghai。
+- 默认键盘布局：US。
+- Fcitx5 Wayland 输入法环境配置。
+
+**桌面配置：**
+- Niri 窗口间距、窗口宽度及圆角配置。
+- 5 个默认工作区。
+- Noctalia Catppuccin Dark 主题。
+- 终端、文件管理器、浏览器快捷键。
+- 音量及屏幕亮度快捷键。
+- 文本与图片剪贴板历史。
+- 15 分钟无操作自动锁屏。
+- 系统休眠前自动锁屏。
+
+### 10. ASUS / ROG 专属配置
+
+仅在 ROG 版本中启用：
+
+- asusd：ASUS 笔记本硬件控制服务。
+- ROG Control Center：ROG 硬件控制界面。
+- asus-armoury：ASUS Armoury 硬件内核模块。
+- 禁用 power-profiles-daemon，避免与 asusd 电源管理冲突。
+
+**NVIDIA 显卡配置（ROG 版本）：**
+- NVIDIA 开源内核模块。
+- NVIDIA Stable 用户空间驱动。
+- DRM KMS / Modesetting。
+- NVIDIA 电源管理支持。
+
+不自动配置 PRIME，也不预设 GPU PCI Bus ID。
+
+---
+
+### 镜像差异
+
+| 功能 | Generic | ROG |
+|---|:---:|:---:|
+| Niri + Noctalia | ✓ | ✓ |
+| Fcitx5 + Rime | ✓ | ✓ |
+| 中文字体 | ✓ | ✓ |
+| LibreWolf / MPV | ✓ | ✓ |
+| 磁盘维护工具 | ✓ | ✓ |
+| 硬件诊断工具 | ✓ | ✓ |
+| PipeWire 音频 | ✓ | ✓ |
+| NetworkManager / Bluetooth | ✓ | ✓ |
+| Clash Verge Rev | ✓ | ✓ |
+| ASUS 硬件控制 | — | ✓ |
+| ROG Control Center | — | ✓ |
+| NVIDIA 驱动 | — | ✓ |
+

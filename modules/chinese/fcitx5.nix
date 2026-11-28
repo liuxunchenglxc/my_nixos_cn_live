@@ -1,21 +1,59 @@
+
 { lib, pkgs, ... }:
+
+let
+  # Mintimate Rime configuration
+  ohMyRime = pkgs.fetchFromGitHub {
+    owner = "Mintimate";
+    repo = "oh-my-rime";
+  };
+
+  # Wanxiang grammar model
+  wanxiangGram = pkgs.fetchurl {
+    url = "https://github.com/amzxyz/RIME-LMDG/releases/download/LTS/wanxiang-lts-zh-hans.gram";
+  };
+
+  # Package all Rime data into one Nix derivation
+  mintRimeData = pkgs.stdenvNoCC.mkDerivation {
+    pname = "mintimate-rime-data";
+    version = "1.0";
+
+    dontUnpack = true;
+    dontBuild = true;
+
+    installPhase = ''
+      mkdir -p "$out/share/rime"
+
+      cp -a ${ohMyRime}/. "$out/share/rime/"
+
+      install -m644 \
+        ${wanxiangGram} \
+        "$out/share/rime/wanxiang-lts-zh-hans.gram"
+    '';
+  };
+in
 {
   i18n.inputMethod = {
     enable = true;
     type = "fcitx5";
+
     fcitx5 = {
       waylandFrontend = true;
+
       addons = with pkgs; [
         fcitx5-gtk
+
         (fcitx5-rime.override {
-          rimeDataPkgs = [ rime-ice rime-zhwiki rime-moegirl ];
+          rimeDataPkgs = [
+            mintRimeData
+          ];
         })
+
+        librime-octagram
       ];
     };
   };
 
-  # Wayland-native text-input is preferred. Do not globally force
-  # GTK_IM_MODULE=fcitx: that can break GTK applications using text-input-v3.
   environment.sessionVariables = {
     XMODIFIERS = "@im=fcitx";
     QT_IM_MODULES = "wayland;fcitx";

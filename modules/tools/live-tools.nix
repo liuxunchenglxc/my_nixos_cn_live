@@ -1,12 +1,9 @@
 { pkgs, ... }:
 {
-  programs.firefox.enable = true;
-
   environment.systemPackages = with pkgs; [
-    # Desktop applications. Kitty and Foot are also Niri keybinding targets,
-    # so keep them in the system profile rather than relying only on HM PATH.
+    # Desktop applications
+    librewolf
     kitty
-    foot
     thunar
     thunar-volman
     thunar-archive-plugin

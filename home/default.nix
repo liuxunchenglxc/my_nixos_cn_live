@@ -40,7 +40,10 @@ let
   '';
 in
 {
-  imports = [ inputs.noctalia.homeModules.default ];
+  imports = [
+    inputs.noctalia.homeModules.default
+    ./vscode.nix
+  ];
 
   home.username = "nixos";
   home.homeDirectory = "/home/nixos";

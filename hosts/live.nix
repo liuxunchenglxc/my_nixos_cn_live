@@ -1,9 +1,7 @@
 { config, lib, pkgs, modulesPath, inputs, ... }:
 {
   imports = [
-    # The official minimal installation CD imports installation-device.nix,
-    # which already imports channel.nix in current nixpkgs.
-    (modulesPath + "/installer/cd-dvd/installation-cd-minimal.nix")
+    (modulesPath + "/installer/cd-dvd/installation-cd-graphical-calamares.nix")
 
     ../modules/core/base.nix
     ../modules/core/locale.nix
@@ -16,6 +14,14 @@
     ../modules/hardware/asus.nix
     ../modules/hardware/nvidia.nix
   ];
+
+  environment.defaultPackages = lib.mkForce (with pkgs; [
+    gparted
+    vim
+    nano
+    librewolf
+    mesa-demos
+  ]);
 
   # Home Manager owns the live user's desktop and dotfiles. The same modules
   # can later be reused in a separately defined installed-host configuration.

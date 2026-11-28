@@ -18,6 +18,8 @@
     ];
   };
 
+  nixpkgs.config.allowUnfree = true;
+
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
   # ZFS暂时不支持该内核

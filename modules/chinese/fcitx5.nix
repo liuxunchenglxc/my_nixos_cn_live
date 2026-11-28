@@ -1,13 +1,5 @@
 { lib, pkgs, ... }:
 {
-  # Allow only the reviewed Moegirl dictionary data and the ROG-only NVIDIA
-  # driver package. Do not enable all unfree packages.
-  nixpkgs.config.allowUnfreePredicate = pkg:
-    builtins.elem (lib.getName pkg) [
-      "rime-moegirl"
-      "nvidia-x11"
-    ];
-
   i18n.inputMethod = {
     enable = true;
     type = "fcitx5";

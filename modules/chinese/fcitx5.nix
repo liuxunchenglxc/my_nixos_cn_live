@@ -6,6 +6,7 @@ let
   ohMyRime = pkgs.fetchFromGitHub {
     owner = "Mintimate";
     repo = "oh-my-rime";
+    rev = "0cf3d63c61d07a84834c031bad4ef8ac39b322d0";
   };
 
   # Wanxiang grammar model

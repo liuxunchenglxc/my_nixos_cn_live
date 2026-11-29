@@ -1,13 +1,7 @@
 { pkgs, ... }:
+
 {
   programs.firefox.enable = true;
-  programs.xfconf.enable = true;
-  # Thunar preferences
-  xfconf = {
-    enable = true;
-
-    settings.thunar."last-show-hidden" = true;
-  };
 
   environment.systemPackages = with pkgs; [
     # Desktop applications
@@ -69,6 +63,9 @@
     unzip
     zip
     file
+
+    # Thunar configuration utility
+    xfce.xfconf
 
     # Built-in wallpapers for Noctalia
     nixos-artwork.wallpapers.catppuccin-frappe

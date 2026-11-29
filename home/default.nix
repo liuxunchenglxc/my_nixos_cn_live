@@ -170,4 +170,26 @@ in
     fastfetch
     jq
   ];
+
+  systemd.user.services.thunar-settings = {
+    Unit = {
+      Description = "Configure Thunar preferences";
+      After = [ "graphical-session.target" ];
+      PartOf = [ "graphical-session.target" ];
+    };
+
+    Service = {
+      Type = "oneshot";
+      ExecStart = ''
+        ${pkgs.xfce.xfconf}/bin/xfconf-query \
+          -c thunar \
+          -p /last-show-hidden \
+          -n -t bool -s true
+      '';
+    };
+
+    Install = {
+      WantedBy = [ "graphical-session.target" ];
+    };
+  };
 }

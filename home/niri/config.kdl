@@ -29,8 +29,6 @@ layout {
 // Do not also autostart Waybar or Mako in this profile.
 spawn-at-startup "noctalia"
 spawn-at-startup "fcitx5" "-d"
-spawn-at-startup "wl-paste" "--type" "text" "--watch" "cliphist" "store"
-spawn-at-startup "wl-paste" "--type" "image" "--watch" "cliphist" "store"
 spawn-at-startup "swayidle" "-w" "timeout" "900" "swaylock -f -c 1e1e2e" "before-sleep" "swaylock -f -c 1e1e2e"
 
 window-rule {
@@ -63,6 +61,9 @@ binds {
   Mod+Shift+D { spawn "wdisplays"; }
   Mod+Shift+C { spawn "gnome-calculator"; }
   Mod+Shift+Space { spawn "fcitx5-remote" "-t"; }
+
+  // Noctalia clipboard history
+  Mod+V hotkey-overlay-title="打开剪贴板历史" { spawn-sh "noctalia msg panel-toggle clipboard"; }
 
   Mod+Q { close-window; }
   Mod+Left { focus-column-left; }

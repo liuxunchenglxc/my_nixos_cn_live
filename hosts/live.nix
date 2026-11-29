@@ -11,6 +11,7 @@
     ../modules/desktop/audio-bluetooth.nix
     ../modules/network/proxy.nix
     ../modules/tools/live-tools.nix
+    ../modules/tools/waterfox.nix
     ../modules/hardware/asus.nix
     ../modules/hardware/nvidia.nix
   ];

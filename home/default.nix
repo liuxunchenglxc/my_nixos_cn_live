@@ -29,8 +29,8 @@ let
         bat_command: "",
         dark_mode: true,
         start_fullscreen: false,
-        fullscreen_width: 1920,
-        fullscreen_height: 1080,
+        fullscreen_width: 2560,
+        fullscreen_height: 1600,
         notifications: (
             enabled: true,
             receive_notify_gfx: false,
@@ -58,6 +58,26 @@ in
   # Noctalia is started from the Niri config below, so we avoid a second
   # systemd user activation path.
   programs.noctalia.systemd.enable = false;
+  # Native Noctalia clipboard history
+  programs.noctalia.settings.shell.clipboard_enabled = true;
+  # Noctalia location and weather
+  programs.noctalia.settings.location.auto_locate = true;
+  programs.noctalia.settings.weather.enabled = true;
+  programs.noctalia.settings.shell.show_location = true;
+  # Noctalia wallpaper collection
+  programs.noctalia.settings.wallpaper = {
+    enabled = true;
+
+    # Browse all NixOS-provided wallpaper images.
+    directory = "/run/current-system/sw/share/backgrounds/nixos";
+
+    # Initial wallpaper.
+    default.path =
+      "${pkgs.nixos-artwork.wallpapers.catppuccin-mocha.gnomeFilePath}";
+
+    # Fill the screen while preserving image proportions.
+    fill_mode = "crop";
+  };
 
   programs.kitty.enable = true;
   programs.foot.enable = false;

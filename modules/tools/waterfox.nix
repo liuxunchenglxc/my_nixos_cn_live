@@ -1,0 +1,142 @@
+
+{ lib, pkgs, ... }:
+
+let
+  # Manually maintain Waterfox version and hash.
+  # Update these two values when you decide to upgrade.
+  version = "6.7.9";
+  hash = "sha256-tSjMpelqLZZ2sCEnfBy2MvnhDb+ifoRYZieHVODIxbY=";
+
+  libPath = pkgs.lib.makeLibraryPath (with pkgs; [
+    stdenv.cc.cc.lib
+    zlib
+    glib
+    gtk3
+    atk
+    cairo
+    gdk-pixbuf
+    pango
+    fontconfig
+    freetype
+    dbus
+    dbus-glib
+    libx11
+    libxcomposite
+    libxcursor
+    libxdamage
+    libxext
+    libxfixes
+    libxi
+    libxrandr
+    libxrender
+    libxt
+    libxtst
+    libxcb
+    libxscrnsaver
+
+    wayland
+    libxkbcommon
+    libGL
+
+    alsa-lib
+    libpulseaudio
+    pipewire
+    ffmpeg
+    cups
+    libva
+    pciutils
+    udev
+    curl
+  ]);
+
+  waterfox = pkgs.stdenv.mkDerivation {
+    pname = "waterfox";
+    inherit version;
+
+    src = pkgs.fetchurl {
+      url = "https://cdn.waterfox.com/waterfox/releases/${version}/Linux_x86_64/waterfox-${version}.tar.bz2";
+      inherit hash;
+    };
+
+    sourceRoot = ".";
+
+    dontConfigure = true;
+    dontBuild = true;
+
+    nativeBuildInputs = with pkgs; [
+      patchelf
+      wrapGAppsHook3
+      makeWrapper
+      copyDesktopItems
+    ];
+
+    buildInputs = with pkgs; [
+      gtk3
+      adwaita-icon-theme
+      gsettings-desktop-schemas
+    ];
+
+    installPhase = ''
+      runHook preInstall
+
+      mkdir -p "$out/lib/waterfox" "$out/bin"
+
+      cp -r waterfox/. "$out/lib/waterfox/"
+
+      INTERPRETER="$(cat "$NIX_CC/nix-support/dynamic-linker")"
+
+      for bin in waterfox waterfox-bin glxtest vaapitest; do
+        if [ -f "$out/lib/waterfox/$bin" ]; then
+          patchelf --set-interpreter "$INTERPRETER" \
+            "$out/lib/waterfox/$bin"
+        fi
+      done
+
+      makeWrapper \
+        "$out/lib/waterfox/waterfox" \
+        "$out/bin/waterfox" \
+        --prefix LD_LIBRARY_PATH : "/run/opengl-driver/lib:${libPath}:$out/lib/waterfox" \
+        --set MOZ_APP_LAUNCHER "waterfox"
+
+      if [ -f "$out/lib/waterfox/browser/chrome/icons/default/default128.png" ]; then
+        install -Dm644 \
+          "$out/lib/waterfox/browser/chrome/icons/default/default128.png" \
+          "$out/share/icons/hicolor/128x128/apps/waterfox.png"
+      fi
+
+      runHook postInstall
+    '';
+
+    desktopItems = [
+      (pkgs.makeDesktopItem {
+        name = "waterfox";
+        exec = "waterfox %u";
+        icon = "waterfox";
+        desktopName = "Waterfox";
+        genericName = "Web Browser";
+        categories = [ "Network" "WebBrowser" ];
+        mimeTypes = [
+          "text/html"
+          "text/xml"
+          "application/xhtml+xml"
+          "x-scheme-handler/http"
+          "x-scheme-handler/https"
+        ];
+      })
+    ];
+
+    meta = {
+      description = "Waterfox privacy-focused web browser";
+      homepage = "https://www.waterfox.com";
+      license = lib.licenses.mpl20;
+      platforms = [ "x86_64-linux" ];
+      mainProgram = "waterfox";
+    };
+  };
+
+in
+{
+  environment.systemPackages = [
+    waterfox
+  ];
+}

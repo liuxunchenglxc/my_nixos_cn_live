@@ -1,6 +1,13 @@
 { pkgs, ... }:
 {
   programs.firefox.enable = true;
+  programs.xfconf.enable = true;
+  # Thunar preferences
+  xfconf = {
+    enable = true;
+
+    settings.thunar."last-show-hidden" = true;
+  };
 
   environment.systemPackages = with pkgs; [
     # Desktop applications
@@ -44,7 +51,6 @@
     grim
     slurp
     wl-clipboard
-    cliphist
 
     # Developer / shell tools
     git
@@ -63,5 +69,14 @@
     unzip
     zip
     file
+
+    # Built-in wallpapers for Noctalia
+    nixos-artwork.wallpapers.catppuccin-frappe
+    nixos-artwork.wallpapers.catppuccin-latte
+    nixos-artwork.wallpapers.catppuccin-macchiato
+    nixos-artwork.wallpapers.catppuccin-mocha
+    nixos-artwork.wallpapers.dracula
+    nixos-artwork.wallpapers.moonscape
+    nixos-artwork.wallpapers.waterfall
   ];
 }

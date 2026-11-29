@@ -29,10 +29,9 @@ home/niri/config.kdl           Niri 键位与启动项
 | Noctalia Shell | 桌面面板、应用启动器、控制中心、通知、系统托盘 |
 | greetd + tuigreet | 登录管理器，默认自动进入 Live 桌面 |
 | Kitty | GPU 加速终端模拟器 |
-| Foot | 轻量级 Wayland 终端 |
 | Thunar | 文件管理器 |
 | Yazi | 终端文件管理器 |
-| LibreWolf | Web 浏览器 |
+| Firefox | Web 浏览器 |
 | GNOME Calculator | 计算器 |
 | Wdisplays | 显示器配置工具 |
 
@@ -209,7 +208,7 @@ Clash Verge Rev 已预装，默认不自动启动、不启用 TUN，需要用户
 | Niri + Noctalia | ✓ | ✓ |
 | Fcitx5 + Rime | ✓ | ✓ |
 | 中文字体 | ✓ | ✓ |
-| LibreWolf / MPV | ✓ | ✓ |
+| Firefox / MPV | ✓ | ✓ |
 | 磁盘维护工具 | ✓ | ✓ |
 | 硬件诊断工具 | ✓ | ✓ |
 | PipeWire 音频 | ✓ | ✓ |

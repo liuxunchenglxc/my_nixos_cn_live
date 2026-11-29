@@ -1,8 +1,9 @@
 { pkgs, ... }:
 {
+  programs.firefox.enable = true;
+
   environment.systemPackages = with pkgs; [
     # Desktop applications
-    librewolf
     kitty
     thunar
     thunar-volman
@@ -10,6 +11,7 @@
     tumbler
     file-roller
     mpv
+    mpvScripts.mpris
     imv
     wdisplays
     gnome-calculator

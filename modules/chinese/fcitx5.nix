@@ -25,13 +25,13 @@ let
     dontBuild = true;
 
     installPhase = ''
-      mkdir -p "$out/share/rime"
+      mkdir -p "$out/share/rime-data"
 
-      cp -r ${ohMyRime}/. "$out/share/rime/"
+      cp -r ${ohMyRime}/. "$out/share/rime-data/"
 
       install -m644 \
         ${wanxiangGram} \
-        "$out/share/rime/wanxiang-lts-zh-hans.gram"
+        "$out/share/rime-data/wanxiang-lts-zh-hans.gram"
     '';
   };
 in
@@ -53,6 +53,7 @@ in
         })
 
         librime-octagram
+        librime-lua
       ];
     };
   };

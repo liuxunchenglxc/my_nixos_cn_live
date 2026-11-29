@@ -60,7 +60,7 @@ in
   programs.noctalia.systemd.enable = false;
 
   programs.kitty.enable = true;
-  programs.foot.enable = true;
+  programs.foot.enable = false;
   programs.fish.enable = true;
   programs.starship.enable = true;
   programs.git.enable = true;
@@ -87,12 +87,12 @@ in
 
   # Rime Ice full Pinyin is the default schema; Xiaohe double Pinyin remains
   # available as an alternative. Learned data stays in the writable home.
-  home.file.".local/share/fcitx5/rime/default.custom.yaml".text = ''
-    patch:
-      schema_list:
-        - schema: rime_ice
-        - schema: double_pinyin_flypy
-  '';
+  # home.file.".local/share/fcitx5/rime/default.custom.yaml".text = ''
+  # patch:
+  #   schema_list:
+  #     - schema: rime_mint
+  #     - schema: double_pinyin_flypy
+  # '';
 
   # Create this RON file only on first login. `enabled` is the master
   # notification switch; keep it on and disable only the two dGPU events.

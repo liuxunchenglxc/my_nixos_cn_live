@@ -1,10 +1,39 @@
-{
-  # The client is present in the ISO, but deliberately does not auto-start and
-  # does not enable TUN mode. The user imports their own subscription/profile
-  # after boot; no private URL, token or account data belongs in this repo.
-  programs.clash-verge = {
-    enable = true;
-    autoStart = false;
-    tunMode = false;
+{ lib, pkgs, ... }:
+
+let
+  clashMiVersion = "1.0.33.1905";
+
+  clashMi = pkgs.appimageTools.wrapType2 {
+    pname = "clash-mi";
+    version = clashMiVersion;
+
+    src = pkgs.fetchurl {
+      url = "https://github.com/KaringX/clashmi/releases/download/v${clashMiVersion}/clashmi_${clashMiVersion}_linux_amd64.AppImage";
+
+      # Replace this with the actual hash obtained using nix store prefetch-file.
+      hash = lib.fakeHash;
+    };
+
+    meta = {
+      description = "Mihomo-based proxy client";
+      homepage = "https://clashmi.app";
+      mainProgram = "clash-mi";
+      platforms = [ "x86_64-linux" ];
+    };
   };
+
+in
+{
+  environment.systemPackages = [
+    clashMi
+
+    # Desktop application launcher
+    (pkgs.makeDesktopItem {
+      name = "clash-mi";
+      desktopName = "Clash Mi";
+      exec = "clash-mi";
+      terminal = false;
+      categories = [ "Network" ];
+    })
+  ];
 }

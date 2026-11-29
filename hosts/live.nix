@@ -17,10 +17,6 @@
 
   environment.defaultPackages = lib.mkForce (with pkgs; [
     gparted
-    vim
-    nano
-    librewolf
-    mesa-demos
   ]);
 
   # Home Manager owns the live user's desktop and dotfiles. The same modules

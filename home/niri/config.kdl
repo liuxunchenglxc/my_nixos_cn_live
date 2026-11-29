@@ -52,12 +52,11 @@ debug {
 }
 
 binds {
-  Mod+Shift+Slash { show-hotkey-overlay; }
+  Mod+Shift+Slash hotkey-overlay-title="查看 Niri 热键" { show-hotkey-overlay; }
 
-  Mod+Return { spawn "kitty"; }
-  Mod+Shift+Return { spawn "foot"; }
-  Mod+E { spawn "thunar"; }
-  Mod+B { spawn "firefox"; }
+  Mod+Return hotkey-overlay-title="打开 Kitty 终端" { spawn "kitty"; }
+  Mod+E hotkey-overlay-title="打开 Thunar 文件管理" { spawn "thunar"; }
+  Mod+B hotkey-overlay-title="打开 火狐 浏览器" { spawn "firefox"; }
   Mod+Space { spawn-sh "noctalia msg panel-toggle launcher"; }
   Mod+S { spawn-sh "noctalia msg panel-toggle control-center"; }
   Mod+Shift+Comma { spawn-sh "noctalia msg settings-toggle"; }

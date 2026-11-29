@@ -1,0 +1,140 @@
+name: Calculate Nix SHA256
+
+on:
+  workflow_dispatch:
+    inputs:
+      flat_urls:
+        description: >-
+          Direct file URLs for fetchurl (AppImage, binary, single file).
+          Separate multiple URLs with commas or newlines.
+        required: false
+        type: string
+      unpack_urls:
+        description: >-
+          Archive URLs for fetchzip/fetchFromGitHub (tar.gz, zip, etc.).
+          Separate multiple URLs with commas or newlines.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  prefetch-hashes:
+    name: Prefetch and calculate hashes
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31.11.3
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command
+            connect-timeout = 20
+            stalled-download-timeout = 120
+
+      - name: Prepare URL list
+        id: prepare
+        env:
+          FLAT_URLS: ${{ inputs.flat_urls }}
+          UNPACK_URLS: ${{ inputs.unpack_urls }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 <<'PY' > "$RUNNER_TEMP/requests.tsv"
+          import os
+          import sys
+          from urllib.parse import quote, urlsplit
+
+          groups = (
+              ("flat", os.environ.get("FLAT_URLS", "")),
+              ("unpack", os.environ.get("UNPACK_URLS", "")),
+          )
+
+          requests = []
+          for mode, raw in groups:
+              # The GitHub Actions input is a single text field. Accept either
+              # comma-separated URLs or pasted multi-line URLs.
+              for item in raw.replace(",", "\n").splitlines():
+                  url = item.strip()
+                  if not url:
+                      continue
+
+                  parsed = urlsplit(url)
+                  if parsed.scheme not in ("http", "https") or not parsed.hostname:
+                      sys.exit(f"Invalid URL (only http/https URLs are supported): {url!r}")
+                  if any(ch in url for ch in ("\t", "\r", "\n")):
+                      sys.exit("A URL contains an unsupported control character.")
+
+                  # Keep query strings/user information out of logs and artifacts.
+                  display = quote(parsed.hostname + (parsed.path or "/"), safe="/-._~:")
+                  requests.append((mode, display, url))
+
+          if not requests:
+              sys.exit("Provide at least one URL in flat_urls or unpack_urls.")
+          if len(requests) > 20:
+              sys.exit(f"Too many URLs: {len(requests)}. Limit is 20 per run.")
+
+          for mode, display, url in requests:
+              print(f"{mode}\t{display}\t{url}")
+          PY
+
+          echo "count=$(wc -l < "$RUNNER_TEMP/requests.tsv" | tr -d ' ')" >> "$GITHUB_OUTPUT"
+
+      - name: Calculate SHA256 hashes
+        id: hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+
+          results="$GITHUB_WORKSPACE/nix-hashes.tsv"
+          summary="$RUNNER_TEMP/hash-summary.md"
+
+          printf 'MODE\tSOURCE\tSRI_SHA256\n' > "$results"
+          {
+            echo '## Nix SHA256 results'
+            echo
+            echo '| Mode | Source | SHA256 (SRI) |'
+            echo '|---|---|---|'
+          } > "$summary"
+
+          index=0
+          while IFS=$'\t' read -r mode display url; do
+            [[ -n "$url" ]] || continue
+            index=$((index + 1))
+
+            # Mask the complete input URL in case it contains a signed query string.
+            echo "::add-mask::$url"
+
+            if [[ "$mode" == "unpack" ]]; then
+              echo "[$index/${{ steps.prepare.outputs.count }}] Unpacking archive and calculating NAR hash: $display"
+              result="$(nix store prefetch-file --json --hash-type sha256 --unpack "$url")"
+            else
+              echo "[$index/${{ steps.prepare.outputs.count }}] Calculating flat file hash: $display"
+              result="$(nix store prefetch-file --json --hash-type sha256 "$url")"
+            fi
+
+            hash="$(jq -er '.hash' <<< "$result")"
+            if [[ "$hash" != sha256-* ]]; then
+              echo "Unexpected hash format for $display: $hash" >&2
+              exit 1
+            fi
+
+            printf '%s\t%s\t%s\n' "$mode" "$display" "$hash" >> "$results"
+            printf '| %s | `%s` | `%s` |\n' "$mode" "$display" "$hash" >> "$summary"
+            echo "SHA256: $hash"
+          done < "$RUNNER_TEMP/requests.tsv"
+
+          cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+          echo "result_file=nix-hashes.tsv" >> "$GITHUB_OUTPUT"
+
+      - name: Upload hash results
+        uses: actions/upload-artifact@v4
+        with:
+          name: nix-sha256-results
+          path: nix-hashes.tsv
+          if-no-files-found: error
+          retention-days: 14

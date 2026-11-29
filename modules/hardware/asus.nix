@@ -1,9 +1,5 @@
 
 { config, lib, pkgs, ... }:
-
-let
-  cfg = config.nixosCn.hardware.asus;
-in
 {
   config = lib.mkIf cfg.enable {
     # ============================================================

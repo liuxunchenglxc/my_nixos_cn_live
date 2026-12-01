@@ -9,10 +9,10 @@ let
   qbtHome = "/home/nixos";
 
   fdmPackage = (pkgs.callPackage "${inputs.fdm}/freedownloadmanager.nix" { }).overrideAttrs (_: {
-    version = "6.36.0.7128";
+    version = "6.36.0";
 
     src = pkgs.fetchurl {
-      url = "https://files2.freedownloadmanager.org/6/latest/freedownloadmanager.deb";
+      url = "https://github.com/liuxunchenglxc/my_nixos_bins_version/releases/download/FDM_6.36.0/freedownloadmanager.deb";
       hash = "sha256-XLFyp12RtIuDC1JO/sojFXk0WJX833bVesaocwi9CDI=";
     };
   });

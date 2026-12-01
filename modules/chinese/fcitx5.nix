@@ -7,7 +7,7 @@ let
 
   # Wanxiang grammar model
   wanxiangGram = pkgs.fetchurl {
-    url = "https://github.com/amzxyz/RIME-LMDG/releases/download/LTS/wanxiang-lts-zh-hans.gram";
+    url = "https://github.com/liuxunchenglxc/my_nixos_bins_version/releases/download/WanXiangLTS_20261118/wanxiang-lts-zh-hans.gram";
     hash = "sha256-6d3VAbfVNrxeoTRvj5AK5JpxmgW+NJ4KF8sn5xcUPKU=";
   };
 

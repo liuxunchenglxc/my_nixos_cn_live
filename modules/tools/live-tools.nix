@@ -8,15 +8,21 @@ let
     hash = "sha256-KZFVdtCmVVdmuZSFrDBW7kFeht9PzigmEcMa+zKa0GI=";
   };
 
-  # Extend the Nixpkgs Stellarium package with DE440
-  stellariumWithDE440 = pkgs.stellarium.overrideAttrs (old: {
-    postInstall = (old.postInstall or "") + ''
+  # Extend Stellarium with DE440 without rebuilding Stellarium
+  stellariumWithDE440 = pkgs.symlinkJoin {
+    name = "stellarium-with-de440";
+
+    paths = [
+      pkgs.stellarium
+    ];
+
+    postBuild = ''
       mkdir -p "$out/share/stellarium/ephem"
 
       ln -s ${de440} \
         "$out/share/stellarium/ephem/linux_p1550p2650.440"
     '';
-  });
+  };
 
   # WeChat: use a version-pinned community archive
   wechatPinned = pkgs.wechat.overrideAttrs (_: {

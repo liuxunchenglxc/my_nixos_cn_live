@@ -4,7 +4,7 @@ let
   # JPL DE440 planetary ephemeris
   de440 = pkgs.fetchurl {
     name = "linux_p1550p2650.440";
-    url = "https://ssd.jpl.nasa.gov/ftp/eph/planets/Linux/de440/linux_p1550p2650.440";
+    url = "https://github.com/liuxunchenglxc/my_nixos_bins_version/releases/download/DE440-20261202/linux_p1550p2650.440";
     hash = "sha256-KZFVdtCmVVdmuZSFrDBW7kFeht9PzigmEcMa+zKa0GI=";
   };
 

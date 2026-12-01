@@ -87,7 +87,7 @@
           inherit system;
           specialArgs = {
             inherit inputs self;
-            commitShort = self.shortRev or self.dirtyShortRev or "unknown";
+            commitShort = self.commitShort or "unknown";
           };
           modules = [
             home-manager.nixosModules.home-manager

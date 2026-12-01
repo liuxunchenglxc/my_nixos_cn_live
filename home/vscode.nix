@@ -29,7 +29,6 @@
       ];
 
       userSettings = {
-        "locale" = "zh-cn";
         "editor.fontSize" = 14;
         "editor.formatOnSave" = true;
         "editor.minimap.enabled" = false;
@@ -42,7 +41,7 @@
     };
 
     argvSettings = {
-      locale = "zh-cn";
+      "locale" = "zh-cn";
     };
   };
 

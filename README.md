@@ -1,8 +1,12 @@
 # NixOS CN Live
 
-**中文优先的 NixOS Live ISO：Niri + Noctalia + Fcitx5/Rime + PipeWire + NetworkManager。**
+**中文优先的个人向的 NixOS Live ISO**
 
 这个仓库的目标通过 GitHub Actions 在云端把系统、桌面、中文输入法、常用工具和运行时依赖构建进一个可启动 ISO。下载 ISO 后，Live 桌面中的主要软件不需要在启动时从 GitHub 下载。
+
+常见的配置会按照个人习惯提前写入文件进行自动化配置。本ISO预置应用会越来越多，因为本来就没打算作为基础安装镜像来构建。
+
+目前还未有稳定的构建，存在未配置的常用应用或未正常运行的应用。
 
 ## 主要模块位置
 
@@ -31,7 +35,7 @@ home/niri/config.kdl           Niri 键位与启动项
 | Kitty | GPU 加速终端模拟器 |
 | Thunar | 文件管理器 |
 | Yazi | 终端文件管理器 |
-| Firefox | Web 浏览器 |
+| Waterfox | Web 浏览器 |
 | GNOME Calculator | 计算器 |
 | Wdisplays | 显示器配置工具 |
 
@@ -43,6 +47,15 @@ home/niri/config.kdl           Niri 键位与启动项
 - GNOME Keyring：密钥与凭据管理。
 - Swaylock：屏幕锁定。
 - Swayidle：空闲检测与自动锁屏。
+
+国产软件或替代：
+- WPS
+- PDF4QT + PDF Arranger + Okular PDF文档阅读批注与处理
+- 微信
+- 腾讯会议
+- GIMP、Inkscape、Krita、darktable、digiKam 普通图片编辑、矢量设计、数字绘画、摄影工作流和照片管理
+- fooyin、MusicBrainz Picard、Audacity、Rosegarden 类Foobar2000音乐播放器、专辑信息、音频编辑、Midi编辑（但有完整作曲环境）
+- FDM、qBittorrent-Enhanced、Jackett、FlareSolverr FDM下载器、种子搜索与做种全套
 
 ### 2. 中文输入与字体
 
@@ -67,9 +80,7 @@ home/niri/config.kdl           Niri 键位与启动项
 | NetworkManager | 网络连接管理 |
 | BlueZ | 蓝牙协议栈 |
 | Blueman | 蓝牙图形管理工具 |
-| Clash Verge Rev | 网络代理客户端 |
-
-Clash Verge Rev 已预装，默认不自动启动、不启用 TUN，需要用户自行导入代理配置。
+| Clash Mi | 网络代理客户端 |
 
 ### 4. 音频与电源管理
 
@@ -197,8 +208,6 @@ Clash Verge Rev 已预装，默认不自动启动、不启用 TUN，需要用户
 - DRM KMS / Modesetting。
 - NVIDIA 电源管理支持。
 
-不自动配置 PRIME，也不预设 GPU PCI Bus ID。
-
 ---
 
 ### 镜像差异
@@ -208,7 +217,7 @@ Clash Verge Rev 已预装，默认不自动启动、不启用 TUN，需要用户
 | Niri + Noctalia | ✓ | ✓ |
 | Fcitx5 + Rime | ✓ | ✓ |
 | 中文字体 | ✓ | ✓ |
-| Firefox / MPV | ✓ | ✓ |
+| Waterfox / MPV | ✓ | ✓ |
 | 磁盘维护工具 | ✓ | ✓ |
 | 硬件诊断工具 | ✓ | ✓ |
 | PipeWire 音频 | ✓ | ✓ |

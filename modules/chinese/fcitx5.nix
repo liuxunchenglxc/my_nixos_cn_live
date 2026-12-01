@@ -1,14 +1,9 @@
 
-{ lib, pkgs, ... }:
+{ lib, pkgs, inputs, ... }:
 
 let
   # Mintimate Rime configuration
-  ohMyRime = pkgs.fetchFromGitHub {
-    owner = "Mintimate";
-    repo = "oh-my-rime";
-    rev = "0cf3d63c61d07a84834c031bad4ef8ac39b322d0";
-    hash = "sha256-vi9JMdSN3vdkHwVowTsJ1EEvYcaH92cb/VM47m8kRfY=";
-  };
+  ohMyRime = inputs.oh-my-rime;
 
   # Wanxiang grammar model
   wanxiangGram = pkgs.fetchurl {
@@ -34,6 +29,14 @@ let
         "$out/share/rime-data/wanxiang-lts-zh-hans.gram"
     '';
   };
+
+  # Fcitx5 Mint theme
+  mintFcitx5Themes = pkgs.runCommand "fcitx5-theme-mint" { } ''
+    mkdir -p "$out/share/fcitx5/themes"
+
+    cp -r ${inputs.fcitx5-theme-mint}/mint-* \
+      "$out/share/fcitx5/themes/"
+  '';
 in
 {
   i18n.inputMethod = {
@@ -54,8 +57,16 @@ in
 
         librime-octagram
         librime-lua
+
+        # Mint Fcitx5 themes
+        mintFcitx5Themes
       ];
     };
+  };
+
+  i18n.inputMethod.fcitx5.settings.addons.classicui.globalSection = {
+    Theme = "mint-blue-light";
+    DarkTheme = "mint-blue-dark";
   };
 
   environment.sessionVariables = {

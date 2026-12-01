@@ -7,6 +7,20 @@ let
   version = "6.7.9";
   hash = "sha256-tSjMpelqLZZ2sCEnfBy2MvnhDb+ifoRYZieHVODIxbY=";
 
+  # Install the official FDM extension through Waterfox's Firefox-compatible
+  # Enterprise Policies support. This is equivalent to Firefox's
+  # programs.firefox.policies.ExtensionSettings entry.
+  fdmExtensionPolicies = pkgs.writeText "waterfox-policies.json" (builtins.toJSON {
+    policies = {
+      ExtensionSettings = {
+        "fdm_ffext2@freedownloadmanager.org" = {
+          installation_mode = "force_installed";
+          install_url = "https://addons.mozilla.org/firefox/downloads/latest/free-download-manager-addon/latest.xpi";
+        };
+      };
+    };
+  });
+
   libPath = pkgs.lib.makeLibraryPath (with pkgs; [
     stdenv.cc.cc.lib
     zlib
@@ -82,6 +96,11 @@ let
       mkdir -p "$out/lib/waterfox" "$out/bin"
 
       cp -r waterfox/. "$out/lib/waterfox/"
+
+      # Waterfox reads Firefox-compatible Enterprise Policies from
+      # <application-directory>/distribution/policies.json.
+      install -Dm644 ${fdmExtensionPolicies} \
+        "$out/lib/waterfox/distribution/policies.json"
 
       INTERPRETER="$(cat "$NIX_CC/nix-support/dynamic-linker")"
 

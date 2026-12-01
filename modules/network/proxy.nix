@@ -14,6 +14,10 @@ let
       hash = "sha256-itBaMhav6cEnxiAeavDd1GOEwgCPS2g/1ArcGuWiUuM=";
     };
 
+    extraPkgs = pkgs: with pkgs; [
+      libepoxy
+    ];
+
     meta = {
       description = "Mihomo-based proxy client";
       homepage = "https://clashmi.app";

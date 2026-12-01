@@ -50,44 +50,45 @@ debug {
 }
 
 binds {
-  Mod+Shift+Slash hotkey-overlay-title="查看 Niri 热键" { show-hotkey-overlay; }
+  Mod+Shift+Slash hotkey-overlay-title="查看 Niri 快捷键说明" { show-hotkey-overlay; }
 
   Mod+Return hotkey-overlay-title="打开 Kitty 终端" { spawn "kitty"; }
-  Mod+E hotkey-overlay-title="打开 Thunar 文件管理" { spawn "thunar"; }
-  Mod+B hotkey-overlay-title="打开 火狐 浏览器" { spawn "firefox"; }
-  Mod+Space { spawn-sh "noctalia msg panel-toggle launcher"; }
-  Mod+S { spawn-sh "noctalia msg panel-toggle control-center"; }
-  Mod+Shift+Comma { spawn-sh "noctalia msg settings-toggle"; }
-  Mod+Shift+D { spawn "wdisplays"; }
-  Mod+Shift+C { spawn "gnome-calculator"; }
-  Mod+Shift+Space { spawn "fcitx5-remote" "-t"; }
+  Mod+E hotkey-overlay-title="打开 Thunar 文件管理器" { spawn "thunar"; }
+  Mod+B hotkey-overlay-title="打开 Waterfox 浏览器" { spawn "waterfox"; }
+  Mod+Space hotkey-overlay-title="打开 Noctalia 启动器" { spawn-sh "noctalia msg panel-toggle launcher"; }
+  Mod+S hotkey-overlay-title="打开 Noctalia 控制中心" { spawn-sh "noctalia msg panel-toggle control-center"; }
+  Mod+Shift+Comma hotkey-overlay-title="打开 Noctalia 设置" { spawn-sh "noctalia msg settings-toggle"; }
+  Mod+Shift+D hotkey-overlay-title="打开显示器布局设置" { spawn "wdisplays"; }
+  Mod+Shift+C hotkey-overlay-title="打开计算器" { spawn "gnome-calculator"; }
+  Mod+Shift+Space hotkey-overlay-title="切换输入法" { spawn "fcitx5-remote" "-t"; }
 
-  // Noctalia clipboard history
+  // Noctalia 剪贴板历史
   Mod+V hotkey-overlay-title="打开剪贴板历史" { spawn-sh "noctalia msg panel-toggle clipboard"; }
 
-  Mod+Q { close-window; }
-  Mod+Left { focus-column-left; }
-  Mod+Right { focus-column-right; }
-  Mod+Up { focus-window-up; }
-  Mod+Down { focus-window-down; }
-  Mod+Ctrl+Left { move-column-left; }
-  Mod+Ctrl+Right { move-column-right; }
-  Mod+Alt+L { spawn "swaylock" "-f" "-c" "1e1e2e"; }
+  Mod+Q hotkey-overlay-title="关闭当前窗口" { close-window; }
+  Mod+Left hotkey-overlay-title="聚焦左侧工作列" { focus-column-left; }
+  Mod+Right hotkey-overlay-title="聚焦右侧工作列" { focus-column-right; }
+  Mod+Up hotkey-overlay-title="聚焦上方窗口" { focus-window-up; }
+  Mod+Down hotkey-overlay-title="聚焦下方窗口" { focus-window-down; }
+  Mod+Ctrl+Left hotkey-overlay-title="将当前工作列向左移动" { move-column-left; }
+  Mod+Ctrl+Right hotkey-overlay-title="将当前工作列向右移动" { move-column-right; }
+  Mod+Alt+L hotkey-overlay-title="锁定屏幕" { spawn "swaylock" "-f" "-c" "1e1e2e"; }
 
-  Mod+1 { focus-workspace 1; }
-  Mod+2 { focus-workspace 2; }
-  Mod+3 { focus-workspace 3; }
-  Mod+4 { focus-workspace 4; }
-  Mod+5 { focus-workspace 5; }
-  Mod+Shift+1 { move-column-to-workspace 1; }
-  Mod+Shift+2 { move-column-to-workspace 2; }
-  Mod+Shift+3 { move-column-to-workspace 3; }
-  Mod+Shift+4 { move-column-to-workspace 4; }
-  Mod+Shift+5 { move-column-to-workspace 5; }
+  Mod+1 hotkey-overlay-title="切换到工作区 1" { focus-workspace 1; }
+  Mod+2 hotkey-overlay-title="切换到工作区 2" { focus-workspace 2; }
+  Mod+3 hotkey-overlay-title="切换到工作区 3" { focus-workspace 3; }
+  Mod+4 hotkey-overlay-title="切换到工作区 4" { focus-workspace 4; }
+  Mod+5 hotkey-overlay-title="切换到工作区 5" { focus-workspace 5; }
 
-  XF86AudioRaiseVolume { spawn-sh "noctalia msg volume-up"; }
-  XF86AudioLowerVolume { spawn-sh "noctalia msg volume-down"; }
-  XF86AudioMute { spawn-sh "noctalia msg volume-mute"; }
-  XF86MonBrightnessUp { spawn-sh "noctalia msg brightness-up"; }
-  XF86MonBrightnessDown { spawn-sh "noctalia msg brightness-down"; }
+  Mod+Shift+1 hotkey-overlay-title="将当前工作列移动到工作区 1" { move-column-to-workspace 1; }
+  Mod+Shift+2 hotkey-overlay-title="将当前工作列移动到工作区 2" { move-column-to-workspace 2; }
+  Mod+Shift+3 hotkey-overlay-title="将当前工作列移动到工作区 3" { move-column-to-workspace 3; }
+  Mod+Shift+4 hotkey-overlay-title="将当前工作列移动到工作区 4" { move-column-to-workspace 4; }
+  Mod+Shift+5 hotkey-overlay-title="将当前工作列移动到工作区 5" { move-column-to-workspace 5; }
+
+  XF86AudioRaiseVolume hotkey-overlay-title="提高系统音量" { spawn-sh "noctalia msg volume-up"; }
+  XF86AudioLowerVolume hotkey-overlay-title="降低系统音量" { spawn-sh "noctalia msg volume-down"; }
+  XF86AudioMute hotkey-overlay-title="切换静音状态" { spawn-sh "noctalia msg volume-mute"; }
+  XF86MonBrightnessUp hotkey-overlay-title="提高屏幕亮度" { spawn-sh "noctalia msg brightness-up"; }
+  XF86MonBrightnessDown hotkey-overlay-title="降低屏幕亮度" { spawn-sh "noctalia msg brightness-down"; }
 }

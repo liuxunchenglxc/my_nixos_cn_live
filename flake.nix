@@ -22,7 +22,7 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
     home-manager = {
-      url = "github:nix-community/home-manager";
+      url = "github:nix-community/home-manager/master";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -34,6 +34,31 @@
     # instead of wlroots-only wlr-output-management protocols.
     niri-display-settings = {
       url = "github:SHORiN-KiWATA/niri-display-settings";
+      flake = false;
+    };
+
+    fcitx5-theme-mint = {
+      url = "github:witt-bit/fcitx5-theme-mint";
+      flake = false;
+    };
+
+    oh-my-rime = {
+      url = "github:Mintimate/oh-my-rime";
+      flake = false;
+    };
+    
+    fdm = {
+      url = "github:kreutzi/nix-FDM";
+      flake = false;
+    };
+
+    qbittorrent-search-plugins = {
+      url = "github:qbittorrent/search-plugins";
+      flake = false;
+    };
+
+    wallpapers = {
+      url = "github:liuxunchenglxc/my_wallpapers";
       flake = false;
     };
   };

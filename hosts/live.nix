@@ -1,4 +1,4 @@
-{ config, lib, pkgs, modulesPath, inputs, ... }:
+{ config, lib, pkgs, modulesPath, inputs, commitShort ? "unknown", ... }:
 {
   imports = [
     (modulesPath + "/installer/cd-dvd/installation-cd-graphical-calamares.nix")
@@ -12,6 +12,7 @@
     ../modules/network/proxy.nix
     ../modules/tools/live-tools.nix
     ../modules/tools/waterfox.nix
+    ../modules/tools/downloaders.nix
     ../modules/hardware/asus.nix
     ../modules/hardware/nvidia.nix
   ];
@@ -25,7 +26,7 @@
   home-manager = {
     useGlobalPkgs = true;
     useUserPackages = true;
-    extraSpecialArgs = { inherit inputs; };
+    extraSpecialArgs = { inherit inputs self; };
     users.nixos = import ../home/default.nix;
   };
 
@@ -35,6 +36,8 @@
   environment.systemPackages = [
     inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
+
+  services.xserver.desktopManager.xterm.enable = lib.mkForce false;
 
   # The source tree is copied into the ISO store so the live session has a
   # local reference copy even when GitHub is inaccessible.
@@ -50,7 +53,7 @@
   # The ISO builder itself derives its output name from image.baseName, so set
   # that option directly. This also makes the hardware variant explicit.
   image.baseName = lib.mkForce (
-    "nixos-cn-live-${if config.nixosCn.hardware.asus.enable then "rog" else "generic"}-${config.system.nixos.label}-${pkgs.stdenv.hostPlatform.system}"
+    "nixos-cn-live-${if config.nixosCn.hardware.asus.enable then "rog" else "generic"}-${commitShort}-${pkgs.stdenv.hostPlatform.parsed.cpu.name}"
   );
 
   # NixOS configuration state version: keep fixed after the first build.

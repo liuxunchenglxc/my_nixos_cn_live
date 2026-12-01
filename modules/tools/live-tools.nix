@@ -1,7 +1,38 @@
 { pkgs, ... }:
 
+let
+  # JPL DE440 planetary ephemeris
+  de440 = pkgs.fetchurl {
+    name = "linux_p1550p2650.440";
+
+    url = "https://ssd.jpl.nasa.gov/ftp/eph/planets/Linux/linux_p1550p2650.440";
+
+    # MD5 published by the official Stellarium documentation
+    md5 = "9dc8a9cefd32b0090002407847e718ba";
+  };
+
+  # Extend the Nixpkgs Stellarium package with DE440
+  stellariumWithDE440 = pkgs.stellarium.overrideAttrs (old: {
+    postInstall = (old.postInstall or "") + ''
+      mkdir -p "$out/share/stellarium/ephem"
+
+      ln -s ${de440} \
+        "$out/share/stellarium/ephem/linux_p1550p2650.440"
+    '';
+  });
+
+in
 {
   programs.firefox.enable = true;
+
+  services.jackett.enable = true;
+  services.flaresolverr.enable = true;
+
+  # Steam
+  programs.steam.enable = true;
+  
+  # KDE Connect
+  programs.kdeconnect.enable = true;
 
   environment.systemPackages = with pkgs; [
     # Desktop applications
@@ -11,11 +42,58 @@
     thunar-archive-plugin
     tumbler
     file-roller
-    mpv
-    mpvScripts.mpris
+    (mpv.override {
+      scripts = [
+        mpvScripts.mpris
+      ];
+    })
     imv
     wdisplays
     gnome-calculator
+    kdePackages.kpat
+    qbittorrent-enhanced
+
+    # Office
+    wpsoffice-cn
+
+    # PDF tools
+    pdf4qt
+    pdfarranger
+    kdePackages.okular
+
+    # 微信
+    wechat
+
+    # 腾讯会议
+    wemeet
+
+    # Raster graphics
+    gimp
+
+    # Vector graphics
+    inkscape
+
+    # Digital painting
+    krita
+
+    # Photography
+    darktable
+    digikam
+
+    # Music player
+    fooyin
+
+    # Music metadata
+    picard
+
+    # Audio editing
+    audacity
+
+    # MIDI editing
+    rosegarden
+
+    # Astronomy
+    stellariumWithDE440
 
     # Disk and filesystem maintenance
     gparted
@@ -65,15 +143,6 @@
     file
 
     # Thunar configuration utility
-    xfce.xfconf
-
-    # Built-in wallpapers for Noctalia
-    nixos-artwork.wallpapers.catppuccin-frappe
-    nixos-artwork.wallpapers.catppuccin-latte
-    nixos-artwork.wallpapers.catppuccin-macchiato
-    nixos-artwork.wallpapers.catppuccin-mocha
-    nixos-artwork.wallpapers.dracula
-    nixos-artwork.wallpapers.moonscape
-    nixos-artwork.wallpapers.waterfall
+    xfconf
   ];
 }

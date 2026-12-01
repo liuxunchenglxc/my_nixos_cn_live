@@ -94,7 +94,7 @@ jobs:
           VARIANT: ${{ steps.variant.outputs.variant }}
         run: |
           set -euo pipefail
-          nix build ".#${{ steps.variant.outputs.target }}" --show-trace -L --out-link result
+          nix build ".#${{ steps.variant.outputs.target }}" --show-trace -L --argstr commitShort "${GITHUB_SHA:0:7}" --out-link result
           test -d result/iso
           mapfile -t images < <(find -L result/iso -maxdepth 1 -type f -name '*.iso' -print)
           if [[ ${#images[@]} -ne 1 ]]; then
@@ -122,9 +122,10 @@ jobs:
             --exclude='./dist' \
             --exclude='./.direnv' \
             -cf - . | tar -xf - -C dist/metadata/source
-          (cd dist/iso && sha256sum "$iso_name" > ../metadata/SHA256SUMS)
 
           iso_sha256="$(sha256sum "$iso_path" | awk '{print $1}')"
+          printf '%s  %s\n' "$iso_sha256" "$iso_name" > dist/metadata/SHA256SUMS
+
           {
             printf 'Variant: %s\n' "$VARIANT"
             printf 'ISO: %s\n' "$iso_name"

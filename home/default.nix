@@ -18,6 +18,7 @@ let
     0=Default
   '';
 
+  #### Rog Control Center disable dGPU notifications
   rogControlCenterConfig = pkgs.writeText "rog-control-center.cfg" ''
     (
         run_in_background: true,
@@ -38,6 +39,156 @@ let
         ),
     )
   '';
+
+  #### Stellarium DE440 enable and CN
+  stellariumConfigInit = pkgs.writeShellScript "stellarium-config-init" ''
+    cfg="$HOME/.stellarium/config.ini"
+
+    mkdir -p "$HOME/.stellarium"
+
+    ${pkgs.python3}/bin/python3 - "$cfg" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+
+def ensure_settings(lines, section_name, settings):
+    result = []
+    active = False
+    found = False
+    written = set()
+
+    def append_missing():
+        for key, value in settings.items():
+            if key not in written:
+                result.append(f"{key}={value}")
+                written.add(key)
+
+    for line in lines:
+        section = re.match(r"^\s*\[([^\]]+)\]\s*$", line)
+
+        if section:
+            if active:
+                append_missing()
+
+            active = section.group(1).strip().lower() == section_name.lower()
+            found |= active
+
+            result.append(line)
+            continue
+
+        if active:
+            match = re.match(r"^\s*([a-zA-Z0-9_]+)\s*=", line)
+
+            if match:
+                key = match.group(1).lower()
+
+                if key in settings:
+                    if key not in written:
+                        result.append(f"{key}={settings[key]}")
+                        written.add(key)
+                    continue
+
+        result.append(line)
+
+    if active:
+        append_missing()
+
+    if not found:
+        if result and result[-1].strip():
+            result.append("")
+
+        result.append(f"[{section_name}]")
+        append_missing()
+
+    return result
+
+
+# Enable JPL DE440 ephemeris
+lines = ensure_settings(
+    lines,
+    "astro",
+    {
+        "flag_use_de440": "true",
+    },
+)
+
+# Use Simplified Chinese
+lines = ensure_settings(
+    lines,
+    "localization",
+    {
+        "app_locale": "zh_CN",
+        "sky_locale": "zh_CN",
+    },
+)
+
+path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+PY
+  '';
+
+  #### TexStudio CN
+  texstudioConfigInit = pkgs.writeShellScript "texstudio-config-init" ''
+    cfg="$HOME/.config/texstudio/texstudio.ini"
+
+    mkdir -p "$HOME/.config/texstudio"
+
+    ${pkgs.python3}/bin/python3 - "$cfg" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+
+result = []
+in_interface = False
+interface_found = False
+language_written = False
+
+for line in lines:
+    section = re.match(r"^\s*\[([^\]]+)\]\s*$", line)
+
+    if section:
+        if in_interface and not language_written:
+            result.append("Language=zh_CN")
+            language_written = True
+
+        in_interface = (
+            section.group(1).strip().lower() == "interface"
+        )
+        interface_found |= in_interface
+
+        result.append(line)
+        continue
+
+    if in_interface and re.match(
+        r"^\s*Language\s*=", line, re.IGNORECASE
+    ):
+        if not language_written:
+            result.append("Language=zh_CN")
+            language_written = True
+        continue
+
+    result.append(line)
+
+if in_interface and not language_written:
+    result.append("Language=zh_CN")
+
+if not interface_found:
+    if result and result[-1].strip():
+        result.append("")
+
+    result.extend([
+        "[Interface]",
+        "Language=zh_CN",
+    ])
+
+path.write_text("\n".join(result) + "\n", encoding="utf-8")
+PY
+  '';
 in
 {
   imports = [
@@ -48,6 +199,19 @@ in
   home.username = "nixos";
   home.homeDirectory = "/home/nixos";
   home.stateVersion = "26.05";
+
+  home.activation.enableStellariumDE440 =
+    lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      $DRY_RUN_CMD ${stellariumConfigInit}
+    '';
+
+  # KDE Connect daemon
+  services.kdeconnect.enable = true;
+
+  # TeXstudio Chinese interface
+  home.activation.configureTeXstudio = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    $DRY_RUN_CMD ${texstudioConfigInit}
+  '';
 
   programs.noctalia.enable = true;
   programs.noctalia.settings.theme = {
@@ -65,19 +229,20 @@ in
   programs.noctalia.settings.weather.enabled = true;
   programs.noctalia.settings.shell.show_location = true;
   # Noctalia wallpaper collection
+  home.file."Pictures/Wallpapers".source = inputs.wallpapers;
   programs.noctalia.settings.wallpaper = {
     enabled = true;
 
-    # Browse all NixOS-provided wallpaper images.
-    directory = "/run/current-system/sw/share/backgrounds/nixos";
+    # Browse personal wallpaper collection.
+    directory = "/home/nixos/Pictures/Wallpapers";
 
-    # Initial wallpaper.
+    # Keep Catppuccin Mocha as the initial wallpaper.
     default.path =
       "${pkgs.nixos-artwork.wallpapers.catppuccin-mocha.gnomeFilePath}";
 
-    # Fill the screen while preserving image proportions.
     fill_mode = "crop";
   };
+
 
   programs.kitty.enable = true;
   programs.foot.enable = false;
@@ -169,6 +334,10 @@ in
     ripgrep
     fastfetch
     jq
+
+    # LaTeX
+    texliveFull
+    texstudio
   ];
 
   systemd.user.services.thunar-settings = {

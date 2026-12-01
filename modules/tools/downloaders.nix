@@ -1,0 +1,93 @@
+{ config, lib, pkgs, inputs, ... }:
+
+let
+  jackettCfg = config.services.jackett;
+  flaresolverrEnabled = config.services.flaresolverr.enable;
+
+  # This LiveCD has one interactive account, defined by home/default.nix.
+  qbtUser = "nixos";
+  qbtHome = "/home/nixos";
+
+  fdmPackage = pkgs.callPackage "${inputs.fdm}/freedownloadmanager.nix" { };
+
+  fdmManifest = pkgs.writeText "fdm-firefox-native-host.json" (builtins.toJSON {
+    name = "org.freedownloadmanager.fdm5.cnh";
+    description = "Free Download Manager";
+    path = "${fdmPackage}/freedownloadmanager/wenativehost";
+    type = "stdio";
+    allowed_extensions = [ "fdm_ffext2@freedownloadmanager.org" ];
+  });
+
+  fdmNativeHostPackage = pkgs.runCommand "fdm-firefox-native-host" { } ''
+    install -D -m 0644 ${fdmManifest} \
+      "$out/lib/mozilla/native-messaging-hosts/org.freedownloadmanager.fdm5.cnh.json"
+  '';
+
+in
+{
+  # Python is also required by qBittorrent's search-plugin runner.
+  environment.systemPackages = [ fdmPackage pkgs.python3 ];
+
+  # Install FDM's official Firefox extension and register its Native Messaging Host.
+  programs.firefox.nativeMessagingHosts.packages = [ fdmNativeHostPackage ];
+  programs.firefox.policies.ExtensionSettings."fdm_ffext2@freedownloadmanager.org" = {
+    installation_mode = "force_installed";
+    install_url = "https://addons.mozilla.org/firefox/downloads/latest/free-download-manager-addon/latest.xpi";
+  };
+
+  # Read Jackett's generated API key and configure qBittorrent's local plugin.
+  systemd.services.jackett-qbittorrent-bootstrap = lib.mkIf jackettCfg.enable {
+    description = "Configure Jackett, FlareSolverr and qBittorrent search integration";
+    wants = [ "jackett.service" ] ++ lib.optional flaresolverrEnabled "flaresolverr.service";
+    after = [ "jackett.service" ] ++ lib.optional flaresolverrEnabled "flaresolverr.service";
+    environment = {
+      JACKETT_DATA_DIR = jackettCfg.dataDir;
+      JACKETT_URL = "http://127.0.0.1:${toString jackettCfg.port}";
+      FLARESOLVERR_ENABLED = if flaresolverrEnabled then "1" else "0";
+      FLARESOLVERR_URL = "http://127.0.0.1:8191";
+      QBT_USER = qbtUser;
+      QBT_HOME = qbtHome;
+      JACKETT_PLUGIN_SOURCE = "${inputs.qbittorrent-search-plugins}/nova3/engines/jackett.py";
+    };
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.python3}/bin/python3 ${../../scripts/jackett-qbittorrent-bootstrap.py}";
+      TimeoutStartSec = "5min";
+    };
+  };
+
+  # Run bootstrap asynchronously so a slow Jackett startup never blocks the desktop.
+  systemd.timers.jackett-qbittorrent-bootstrap = lib.mkIf jackettCfg.enable {
+    description = "Periodically synchronize Jackett with qBittorrent";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnBootSec = "45s";
+      OnUnitActiveSec = "1h";
+      Unit = "jackett-qbittorrent-bootstrap.service";
+    };
+  };
+
+  # Add all public indexers with their default settings in the background.
+  # The timer retries failed/unreachable indexers; it does not block the desktop.
+  systemd.services.jackett-public-indexers = lib.mkIf jackettCfg.enable {
+    description = "Enable Jackett public indexers with their default settings";
+    requires = [ "jackett.service" "jackett-qbittorrent-bootstrap.service" ];
+    after = [ "jackett.service" "jackett-qbittorrent-bootstrap.service" ];
+    environment.JACKETT_URL = "http://127.0.0.1:${toString jackettCfg.port}";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.python3}/bin/python3 ${../../scripts/jackett-enable-public-indexers.py}";
+      TimeoutStartSec = "2h";
+    };
+  };
+
+  systemd.timers.jackett-public-indexers = lib.mkIf jackettCfg.enable {
+    description = "Periodically retry unconfigured Jackett public indexers";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnBootSec = "3min";
+      OnUnitActiveSec = "1h";
+      Unit = "jackett-public-indexers.service";
+    };
+  };
+}

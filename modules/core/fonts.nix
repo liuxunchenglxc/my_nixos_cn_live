@@ -21,7 +21,7 @@
       corefonts
       winePackages.fonts
       vista-fonts-chs
-      fandolFonts.fonts
+      texlivePackages.fandol
     ];
 
     fontconfig = {

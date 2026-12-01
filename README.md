@@ -75,7 +75,7 @@ home/niri/config.kdl           Niri 键位与启动项
 - Noto Color Emoji：彩色 Emoji。
 - JetBrainsMono Nerd Font：编程字体及 Nerd Font 图标。
 - Alibaba PuHuiTi 3.0 阿里巴巴普惠体3.0
-- Win兼容字体包 corefonts + winePackages.fonts + vista-fonts-chs + fandolFonts.fonts 其中宋体等字体需要换成 fandolFonts 开源兼容字体，原生宋体等专有字体包 NixOS 并没有，请手动从 Windows 系统复制。
+- Win兼容字体包 corefonts + winePackages.fonts + vista-fonts-chs + texlivePackages.fandol 其中宋体等字体需要换成 fandol 开源兼容字体，原生宋体等专有字体包 NixOS 并没有，请手动从 Windows 系统复制。
 - sarasa-gothic、lxgw-wenkai、lxgw-fusionkai、smiley-sans 优秀的开源中文字体包
 
 默认配置中文无衬线、中文衬线、等宽及 Emoji 字体。

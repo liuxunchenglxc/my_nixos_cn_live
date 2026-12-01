@@ -52,10 +52,7 @@ jobs:
           set -euo pipefail
           nix --version
           nix flake lock
-          # Add the generated lock to the Git index so the flake source snapshot
-          # embedded in the ISO also sees it during this first lockless build.
-          git add flake.lock
-          echo "Flake lock generated/updated. Commit the uploaded flake.lock to pin inputs."
+          echo "Flake lock generated/updated."
 
       - name: Select image variant
         id: variant
@@ -94,7 +91,7 @@ jobs:
           VARIANT: ${{ steps.variant.outputs.variant }}
         run: |
           set -euo pipefail
-          nix build ".#${{ steps.variant.outputs.target }}" --show-trace -L --argstr commitShort "${GITHUB_SHA:0:7}" --out-link result
+          nix build ".#${{ steps.variant.outputs.target }}" --show-trace -L --out-link result
           test -d result/iso
           mapfile -t images < <(find -L result/iso -maxdepth 1 -type f -name '*.iso' -print)
           if [[ ${#images[@]} -ne 1 ]]; then

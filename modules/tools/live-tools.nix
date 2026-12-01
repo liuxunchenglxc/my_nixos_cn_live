@@ -18,6 +18,14 @@ let
     '';
   });
 
+  # WeChat: use a version-pinned community archive
+  wechatPinned = pkgs.wechat.overrideAttrs (_: {
+    src = pkgs.fetchurl {
+      url = "https://github.com/Rodert/wechat-mac-versions/releases/download/v4.2.0_20261120/WeChatLinux_x86_64.deb";
+      hash = "sha256-1bIcbiEYaliywv1BcSpO+Q+UUnNZMaa4UA6FxbCROws=";
+    };
+  });
+
 in
 {
   programs.firefox.enable = true;
@@ -59,7 +67,7 @@ in
     kdePackages.okular
 
     # 微信
-    wechat
+    wechatPinned
 
     # 腾讯会议
     wemeet

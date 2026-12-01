@@ -353,7 +353,7 @@ in
     Service = {
       Type = "oneshot";
       ExecStart = ''
-        ${pkgs.xfce.xfconf}/bin/xfconf-query \
+        ${pkgs.xfconf}/bin/xfconf-query \
           -c thunar \
           -p /last-show-hidden \
           -n -t bool -s true

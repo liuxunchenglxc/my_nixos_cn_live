@@ -8,7 +8,14 @@ let
   qbtUser = "nixos";
   qbtHome = "/home/nixos";
 
-  fdmPackage = pkgs.callPackage "${inputs.fdm}/freedownloadmanager.nix" { };
+  fdmPackage = (pkgs.callPackage "${inputs.fdm}/freedownloadmanager.nix" { }).overrideAttrs (_: {
+    version = "6.36.0.7128";
+
+    src = pkgs.fetchurl {
+      url = "https://files2.freedownloadmanager.org/6/latest/freedownloadmanager.deb";
+      hash = "sha256-XLFyp12RtIuDC1JO/sojFXk0WJX833bVesaocwi9CDI=";
+    };
+  });
 
   fdmManifest = pkgs.writeText "fdm-firefox-native-host.json" (builtins.toJSON {
     name = "org.freedownloadmanager.fdm5.cnh";

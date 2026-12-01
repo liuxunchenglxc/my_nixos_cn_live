@@ -21,7 +21,7 @@ let
   # WeChat: use a version-pinned community archive
   wechatPinned = pkgs.wechat.overrideAttrs (_: {
     src = pkgs.fetchurl {
-      url = "https://github.com/Rodert/wechat-mac-versions/releases/download/v4.2.0_20261120/WeChatLinux_x86_64.deb";
+      url = "https://github.com/Rodert/wechat-linux-versions/releases/download/v4.1.13.29/WeChatLinux_x86_64.deb";
       hash = "sha256-1bIcbiEYaliywv1BcSpO+Q+UUnNZMaa4UA6FxbCROws=";
     };
   });

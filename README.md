@@ -56,6 +56,10 @@ home/niri/config.kdl           Niri 键位与启动项
 - GIMP、Inkscape、Krita、darktable、digiKam 普通图片编辑、矢量设计、数字绘画、摄影工作流和照片管理
 - fooyin、MusicBrainz Picard、Audacity、Rosegarden 类Foobar2000音乐播放器、专辑信息、音频编辑、Midi编辑（但有完整作曲环境）
 - FDM、qBittorrent-Enhanced、Jackett、FlareSolverr FDM下载器、种子搜索与做种全套
+- Steam
+- Stellarium + DE440 星历表
+- TexLive Full + TexStudio
+- KDE Connect
 
 ### 2. 中文输入与字体
 

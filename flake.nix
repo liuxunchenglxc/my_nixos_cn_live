@@ -70,7 +70,7 @@
       mkLive = { asusSupport ? false }:
         nixpkgs.lib.nixosSystem {
           inherit system;
-          specialArgs = { inherit inputs; };
+          specialArgs = { inherit inputs self; };
           modules = [
             home-manager.nixosModules.home-manager
             ./hosts/live.nix

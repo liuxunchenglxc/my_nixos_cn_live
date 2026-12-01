@@ -4,11 +4,8 @@ let
   # JPL DE440 planetary ephemeris
   de440 = pkgs.fetchurl {
     name = "linux_p1550p2650.440";
-
-    url = "https://ssd.jpl.nasa.gov/ftp/eph/planets/Linux/linux_p1550p2650.440";
-
-    # MD5 published by the official Stellarium documentation
-    md5 = "9dc8a9cefd32b0090002407847e718ba";
+    url = "https://ssd.jpl.nasa.gov/ftp/eph/planets/Linux/de440/linux_p1550p2650.440";
+    hash = "sha256-KZFVdtCmVVdmuZSFrDBW7kFeht9PzigmEcMa+zKa0GI=";
   };
 
   # Extend the Nixpkgs Stellarium package with DE440

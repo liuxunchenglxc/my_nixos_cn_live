@@ -243,6 +243,9 @@ in
     fill_mode = "crop";
   };
 
+  # VS Code Markdown theme
+  xdg.configFile."Code/User/morandi-vscode.css".source =
+    "${inputs.vscode-markdown-style}/morandi-vscode.css";
 
   programs.kitty.enable = true;
   programs.foot.enable = false;

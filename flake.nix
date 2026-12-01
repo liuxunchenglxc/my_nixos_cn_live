@@ -61,6 +61,21 @@
       url = "github:liuxunchenglxc/my_wallpapers";
       flake = false;
     };
+
+    alibaba-puhuiti-source = {
+      url = "github:flyanx/html-poster-to-psd";
+      flake = false;
+    };
+
+    vscode-markdown-style = {
+      url = "github:liuxunchenglxc/my_vscode_markdown_style";
+      flake = false;
+    };
+
+    nix-vscode-extensions = {
+      url = "github:nix-community/nix-vscode-extensions";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = inputs@{ self, nixpkgs, home-manager, ... }:

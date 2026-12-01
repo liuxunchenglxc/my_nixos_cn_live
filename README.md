@@ -35,7 +35,7 @@ home/niri/config.kdl           Niri 键位与启动项
 | Kitty | GPU 加速终端模拟器 |
 | Thunar | 文件管理器 |
 | Yazi | 终端文件管理器 |
-| Waterfox | Web 浏览器 |
+| Waterfox | Web 浏览器（保留自带的Firefox） |
 | GNOME Calculator | 计算器 |
 | Wdisplays | 显示器配置工具 |
 
@@ -48,7 +48,7 @@ home/niri/config.kdl           Niri 键位与启动项
 - Swaylock：屏幕锁定。
 - Swayidle：空闲检测与自动锁屏。
 
-国产软件或替代：
+国产软件或替代或Linux生态：
 - WPS
 - PDF4QT + PDF Arranger + Okular PDF文档阅读批注与处理
 - 微信
@@ -74,6 +74,9 @@ home/niri/config.kdl           Niri 键位与启动项
 - Noto Serif CJK：思源宋体系列兼容字体。
 - Noto Color Emoji：彩色 Emoji。
 - JetBrainsMono Nerd Font：编程字体及 Nerd Font 图标。
+- Alibaba PuHuiTi 3.0 阿里巴巴普惠体3.0
+- Win兼容字体包 corefonts + winePackages.fonts + vista-fonts-chs + fandolFonts.fonts 其中宋体等字体需要换成 fandolFonts 开源兼容字体，原生宋体等专有字体包 NixOS 并没有，请手动从 Windows 系统复制。
+- sarasa-gothic、lxgw-wenkai、lxgw-fusionkai、smiley-sans 优秀的开源中文字体包
 
 默认配置中文无衬线、中文衬线、等宽及 Emoji 字体。
 
@@ -114,7 +117,6 @@ home/niri/config.kdl           Niri 键位与启动项
 | Grim | Wayland 截图 |
 | Slurp | 截图区域选择 |
 | wl-clipboard | Wayland 剪贴板 |
-| cliphist | 剪贴板历史管理 |
 | Brightnessctl | 屏幕亮度控制 |
 
 ### 6. 磁盘与文件系统维护
@@ -167,7 +169,7 @@ home/niri/config.kdl           Niri 键位与启动项
 | curl / wget | 网络下载工具 |
 | zip / unzip | 压缩文件处理 |
 | file | 文件类型识别 |
-| VSCode | 代码编辑器，默认安装中文环境、常见插件与Python环境 |
+| VSCode | 代码编辑器，默认安装中文环境、常见插件与Python环境，自定义Markdown主题 |
 
 ### 9. 系统与硬件配置
 

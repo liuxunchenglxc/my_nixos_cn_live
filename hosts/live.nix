@@ -1,4 +1,4 @@
-{ config, lib, pkgs, modulesPath, inputs, commitShort ? "unknown", ... }:
+{ config, lib, pkgs, modulesPath, inputs, self, commitShort ? "unknown", ... }:
 {
   imports = [
     (modulesPath + "/installer/cd-dvd/installation-cd-graphical-calamares.nix")
@@ -6,6 +6,7 @@
     ../modules/core/base.nix
     ../modules/core/locale.nix
     ../modules/core/fonts.nix
+    ../modules/core/alibaba-puhuiti.nix
     ../modules/chinese/fcitx5.nix
     ../modules/desktop/niri.nix
     ../modules/desktop/audio-bluetooth.nix
@@ -20,6 +21,10 @@
   environment.defaultPackages = lib.mkForce (with pkgs; [
     gparted
   ]);
+
+  nixpkgs.overlays = [
+    inputs.nix-vscode-extensions.overlays.default
+  ];
 
   # Home Manager owns the live user's desktop and dotfiles. The same modules
   # can later be reused in a separately defined installed-host configuration.

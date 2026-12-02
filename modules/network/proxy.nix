@@ -16,6 +16,7 @@ let
 
     extraPkgs = pkgs: with pkgs; [
       libepoxy
+      libgcrypt
     ];
 
     meta = {

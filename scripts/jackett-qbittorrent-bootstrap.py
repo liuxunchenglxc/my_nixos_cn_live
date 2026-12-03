@@ -180,6 +180,19 @@ def set_qbittorrent_search_enabled(uid: int, gid: int) -> None:
     atomic_write(QBT_CONFIG_FILE, content, 0o644, uid, gid)
 
 
+def drop_privileges(user_name: str) -> None:
+    """Drop root after reading Jackett's protected API key and before user-file writes."""
+    user = pwd.getpwnam(user_name)
+    if os.geteuid() == 0:
+        os.initgroups(user.pw_name, user.pw_gid)
+        os.setgid(user.pw_gid)
+        os.setuid(user.pw_uid)
+    elif os.geteuid() != user.pw_uid:
+        raise PermissionError(
+            f"Bootstrap must run as root or as {user_name}; current uid={os.geteuid()}."
+        )
+
+
 def install_qbittorrent_plugin(api_key: str) -> None:
     user = pwd.getpwnam(QBT_USER)
     uid, gid = user.pw_uid, user.pw_gid
@@ -232,6 +245,10 @@ def main() -> None:
     if not isinstance(api_key, str) or not api_key:
         raise RuntimeError("Jackett ServerConfig.json has no non-empty APIKey.")
 
+    # Jackett's ServerConfig.json is root/service-private. Configure the
+    # server first, then drop privileges before touching the interactive user's
+    # XDG and qBittorrent files.
+    drop_privileges(QBT_USER)
     install_qbittorrent_plugin(api_key)
     print("Download stack bootstrap completed.")
 

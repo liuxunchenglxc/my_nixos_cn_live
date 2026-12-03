@@ -118,9 +118,9 @@ PY
     '';
   };
 
-  # Nixpkgs already provides WeMeet's Wayland screen-share hook and camera
-  # EGL compatibility shim. Prefer Mesa's EGL vendor for its X11 camera/render
-  # surfaces on hybrid NVIDIA/Wayland systems, while retaining that hook.
+  # Keep Nixpkgs' camera fix and Wayland screen-share hook. Force the Qt
+  # client onto XWayland/XCB and Mesa EGL for the camera renderer; leave
+  # XDG_SESSION_TYPE=wayland so the upstream wrapper still loads its share hook.
   wemeetWithMesaEgl = pkgs.symlinkJoin {
     name = "wemeet";
     paths = [ pkgs.wemeet ];
@@ -131,8 +131,7 @@ PY
         --set QT_QPA_PLATFORM xcb \
         --set WEMEET_XWAYLAND 1 \
         --set __EGL_VENDOR_LIBRARY_FILENAMES \
-          "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json" \
-        --set __GLX_VENDOR_LIBRARY_NAME mesa
+          "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json"
     '';
   };
 

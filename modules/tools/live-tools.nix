@@ -128,10 +128,7 @@ PY
     postBuild = ''
       rm -f "$out/bin/wemeet"
       makeWrapper ${pkgs.wemeet}/bin/wemeet "$out/bin/wemeet" \
-        --set QT_QPA_PLATFORM xcb \
-        --set WEMEET_XWAYLAND 1 \
-        --set __EGL_VENDOR_LIBRARY_FILENAMES \
-          "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json"
+        --set QT_QPA_PLATFORM xcb
     '';
   };
 

@@ -119,9 +119,9 @@ PY
   };
 
   # Keep Nixpkgs' camera fix and Wayland screen-share hook. Force the Qt
-  # client onto XWayland/XCB and Mesa EGL for the camera renderer; leave
-  # XDG_SESSION_TYPE=wayland so the upstream wrapper still loads its share hook.
-  wemeetWithMesaEgl = pkgs.symlinkJoin {
+  # client onto XWayland/XCB; leave XDG_SESSION_TYPE=wayland so the upstream
+  # wrapper still loads its share hook. GLVND selects the EGL vendor normally.
+  wemeetXcb = pkgs.symlinkJoin {
     name = "wemeet";
     paths = [ pkgs.wemeet ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
@@ -147,6 +147,7 @@ in
 
   environment.systemPackages = with pkgs; [
     # Desktop applications
+    guvcview # Independent UVC/V4L2 webcam preview and capture
     kitty
     thunar
     thunar-volman
@@ -176,7 +177,7 @@ in
     wechatPinned
 
     # 腾讯会议
-    wemeetWithMesaEgl
+    wemeetXcb
 
     # Raster graphics
     gimp

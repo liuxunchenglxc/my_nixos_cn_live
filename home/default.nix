@@ -236,6 +236,11 @@ in
     $DRY_RUN_CMD ${texstudioConfigInit}
   '';
 
+  # Use the same pinned Cachix package as the system profile. Without this,
+  # the Home Manager module can silently select pkgs.noctalia from the root
+  # nixpkgs input and install a second, different build into the user profile.
+  programs.noctalia.package =
+    inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default;
   programs.noctalia.enable = true;
   programs.noctalia.settings.theme = {
     mode = "dark";

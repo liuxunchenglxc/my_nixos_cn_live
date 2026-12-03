@@ -19,6 +19,7 @@
 
 ## 输入法与字体
 
+- 阿里巴巴普惠体 3.0：字体二进制与许可证文件来自锁定的 flyanx/html-poster-to-psd 仓库 fonts/ 目录；模块复制 Regular、Medium、Bold 三个字重及其原始许可文本。仓库名称看似与字体无关，但锁定提交确实包含这些文件。
 - Fcitx5：https://github.com/fcitx/fcitx5
 - Oh My Rime：https://github.com/Mintimate/oh-my-rime
 - Wanxiang data：https://github.com/amzxyz/rime-wanxiang-data

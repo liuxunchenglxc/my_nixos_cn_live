@@ -55,6 +55,8 @@ let
         "$out/share/applications/io.github.shorin_kiwata.NiriDisplaySettings.desktop"
       install -Dm644 ${inputs.niri-display-settings}/icons/niri-display-settings.png \
         "$out/share/icons/hicolor/512x512/apps/niri-display-settings.png"
+      install -Dm644 ${inputs.niri-display-settings}/LICENSE \
+        "$out/share/licenses/niri-display-settings/LICENSE"
     '';
 
     pythonImportsCheck = [ "niri_display_settings" ];

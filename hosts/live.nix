@@ -48,6 +48,10 @@
   services.xserver.enable = lib.mkForce false;
   services.xserver.desktopManager.xterm.enable = lib.mkForce false;
 
+  # Preserve the Noctalia MIT notice alongside the prebuilt shell package.
+  environment.etc."nixos-cn-third-party-licenses/noctalia/LICENSE".source =
+    "${inputs.noctalia}/LICENSE";
+
   # The source tree is copied into the ISO store so the live session has a
   # local reference copy even when GitHub is inaccessible.
   environment.etc."nixos-cn-live".source = ../.;

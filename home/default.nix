@@ -288,7 +288,16 @@ in
   home.activation.installFcitx5Profile = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     profile="$HOME/.config/fcitx5/profile"
     if [ -L "$profile" ]; then
-      $DRY_RUN_CMD rm -f "$profile"
+      # Migrate a readable legacy symlink to a regular writable file instead
+      # of discarding a profile that may contain user-selected input methods.
+      if [ -r "$profile" ]; then
+        tmp="$profile.migrate.$"
+        $DRY_RUN_CMD cp -L "$profile" "$tmp"
+        $DRY_RUN_CMD rm -f "$profile"
+        $DRY_RUN_CMD mv "$tmp" "$profile"
+      else
+        $DRY_RUN_CMD rm -f "$profile"
+      fi
     fi
     if [ ! -e "$profile" ]; then
       $DRY_RUN_CMD mkdir -p "$(dirname "$profile")"

@@ -209,12 +209,14 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
 
     steps:
       - name: Download raw ISO artifact
         env:
-          GH_TOKEN: \${{ github.token }}
-          ISO_NAME: \${{ needs.build.outputs.iso_name }}
+          GH_TOKEN: ${{ github.token }}
+          ISO_NAME: ${{ needs.build.outputs.iso_name }}
         run: |
           set -euo pipefail
           mkdir -p dist/iso
@@ -223,8 +225,8 @@ jobs:
 
       - name: Download metadata ZIP artifact
         env:
-          GH_TOKEN: \${{ github.token }}
-          METADATA_NAME: \${{ needs.build.outputs.metadata_name }}
+          GH_TOKEN: ${{ github.token }}
+          METADATA_NAME: ${{ needs.build.outputs.metadata_name }}
         run: |
           set -euo pipefail
           mkdir -p dist/metadata
@@ -233,9 +235,9 @@ jobs:
 
       - name: Publish GitHub Release
         env:
-          GH_TOKEN: \${{ github.token }}
-          ISO_NAME: \${{ needs.build.outputs.iso_name }}
-          METADATA_NAME: \${{ needs.build.outputs.metadata_name }}
+          GH_TOKEN: ${{ github.token }}
+          ISO_NAME: ${{ needs.build.outputs.iso_name }}
+          METADATA_NAME: ${{ needs.build.outputs.metadata_name }}
         shell: bash
         run: |
           set -euo pipefail
@@ -253,9 +255,9 @@ jobs:
           fi
 
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "\${release_assets[@]}" --clobber
+            gh release upload "$GITHUB_REF_NAME" "${release_assets[@]}" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "\${release_assets[@]}" \\
+            gh release create "$GITHUB_REF_NAME" "${release_assets[@]}" \\
               --title "NixOS CN Live $GITHUB_REF_NAME" \\
               --notes "Automated NixOS CN Live build. The ISO is published as a standalone asset; metadata and SHA256 are in the metadata ZIP."
           fi

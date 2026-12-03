@@ -33,7 +33,7 @@
 | Push 到 `v*` 版本分支（例如 `v1.2.3`） | 是 | 是 | 构建该版本分支对应的 ISO，并固定该分支的 `flake.lock` |
 | Push `v*` Tag（例如 `v1.2.3`） | 是 | 是 | 构建 ISO，并创建或更新对应 GitHub Release |
 | Pull Request 指向 `main` | 是 | 否 | 只执行脚本检查、两个 NixOS 配置求值和 Niri 配置检查 |
-| Push 到其他分支 | 否 | 否 | 当前 workflow 的 push 分支过滤器只监听 `main` 和 `v*` |
+| Push 到其他分支 | 否 | 否 | 当前 workflow 的 push 分支过滤器只监听 `main` 和 `v*`；若该分支已有指向 `main` 的 PR，则更新会触发 PR 验证，但仍不构建 ISO |
 | Push 不匹配 `v*` 的 Tag | 否 | 否 | 当前 workflow 只监听 `v*` Tag |
 
 普通 push 到 `main`、`v*` 分支和推送 `v*` Tag，都会自动构建 ISO；不需要手动启动工作流。PR 则只做验证，不构建 ISO。

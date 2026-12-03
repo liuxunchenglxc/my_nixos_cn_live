@@ -2,8 +2,11 @@ name: Build NixOS CN Live ISO
 
 "on":
   push:
-    branches: [main]
-    tags: ["v*"]
+    branches:
+      - main
+      - "v*"
+    tags:
+      - "v*"
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -17,6 +20,11 @@ name: Build NixOS CN Live ISO
           - generic
           - rog
 
+concurrency:
+  # A tag and its matching version branch share one lock namespace.
+  group: nixos-cn-live-${{ github.ref_name }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -27,13 +35,17 @@ jobs:
     timeout-minutes: 360
     outputs:
       iso_name: ${{ steps.package.outputs.iso_name }}
-      metadata_name: ${{ steps.package.outputs.metadata_name }}
+      lock_artifact_name: ${{ steps.lock.outputs.artifact_name }}
+      release_bundle_artifact_name: ${{ steps.package.outputs.release_bundle_artifact_name }}
+      source_archive_name: ${{ steps.package.outputs.source_archive_name }}
     permissions:
       contents: read
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Validate repository scripts
         shell: bash
@@ -62,33 +74,88 @@ jobs:
             max-jobs = auto
             cores = 0
 
-      - name: Verify pinned Flake lock
+      - name: Prepare the Flake lock for this build
+        id: lock
         shell: bash
+        env:
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          test -s flake.lock
           nix --version
-          cp flake.lock "$RUNNER_TEMP/flake.lock.before"
-          nix flake lock
-          if ! cmp -s "$RUNNER_TEMP/flake.lock.before" flake.lock; then
-            echo "flake.lock changed during lock verification; update and review it in a dedicated commit." >&2
-            diff -u "$RUNNER_TEMP/flake.lock.before" flake.lock || true
-            exit 1
+
+          lock_mode="fresh"
+          version_branch=""
+
+          case "$REF" in
+            refs/heads/v*)
+              version_branch="$REF_NAME"
+              if git ls-files --error-unmatch flake.lock >/dev/null 2>&1 && [[ -s flake.lock ]]; then
+                lock_mode="version-pinned"
+              else
+                rm -f flake.lock
+                nix flake lock
+                lock_mode="version-initial"
+              fi
+              ;;
+            refs/tags/v*)
+              version_branch="$REF_NAME"
+              if git ls-remote --exit-code origin "refs/heads/$version_branch" >/dev/null 2>&1; then
+                git fetch --no-tags origin "+refs/heads/$version_branch:refs/remotes/origin/$version_branch"
+                remote_ref="refs/remotes/origin/$version_branch"
+                if git cat-file -e "$remote_ref:flake.lock" 2>/dev/null; then
+                  git show "$remote_ref:flake.lock" > flake.lock
+                  lock_mode="version-pinned"
+                else
+                  rm -f flake.lock
+                  nix flake lock
+                  lock_mode="version-initial"
+                fi
+              else
+                rm -f flake.lock
+                nix flake lock
+                lock_mode="version-initial"
+              fi
+              ;;
+            *)
+              # main, pull requests and ad-hoc builds intentionally resolve
+              # current upstream inputs from scratch on every clean run.
+              rm -f flake.lock
+              nix flake lock
+              lock_mode="fresh"
+              ;;
+          esac
+
+          test -s flake.lock
+          if [[ "$lock_mode" == "version-pinned" ]]; then
+            cp flake.lock "$RUNNER_TEMP/flake.lock.before"
+            nix flake lock
+            if ! cmp -s "$RUNNER_TEMP/flake.lock.before" flake.lock; then
+              echo "The version branch lock is incomplete or would change; refusing to update it during a build." >&2
+              diff -u "$RUNNER_TEMP/flake.lock.before" flake.lock || true
+              exit 1
+            fi
           fi
-          echo "All Flake inputs match the committed lock file."
+
+          cp flake.lock "$RUNNER_TEMP/nixos-cn-live-flake.lock.before"
+          lock_artifact_name="nixos-cn-live-flake-lock-$GITHUB_RUN_ID"
+          echo "mode=$lock_mode" >> "$GITHUB_OUTPUT"
+          echo "version_branch=$version_branch" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=$lock_artifact_name" >> "$GITHUB_OUTPUT"
+          echo "Flake lock mode: $lock_mode"
+          sha256sum flake.lock
 
       - name: Select image variant
         id: variant
         shell: bash
         env:
-          EVENT_NAME: ${{ github.event_name }}
           DISPATCH_VARIANT: ${{ inputs.variant }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
           if [[ "$EVENT_NAME" == "workflow_dispatch" && -n "$DISPATCH_VARIANT" ]]; then
             variant="$DISPATCH_VARIANT"
           else
-            # Push, pull_request and tag builds default to the ROG image too.
             variant="rog"
           fi
           case "$variant" in
@@ -100,22 +167,23 @@ jobs:
           echo "target=$target" >> "$GITHUB_OUTPUT"
           echo "config=$config" >> "$GITHUB_OUTPUT"
 
-      - name: Evaluate both NixOS variants
-        run: |
-          nix eval --raw ".#nixosConfigurations.cnLive.config.system.build.isoImage.drvPath"
-          nix eval --raw ".#nixosConfigurations.cnLiveRog.config.system.build.isoImage.drvPath"
+      - name: Evaluate selected NixOS configuration
+        env:
+          CONFIG: ${{ steps.variant.outputs.config }}
+        run: nix eval --raw ".#nixosConfigurations.${CONFIG}.config.system.build.isoImage.drvPath"
 
       - name: Validate Niri configuration
         run: nix build .#checks.x86_64-linux.niri-config -L
 
-      - name: Build ISO and prepare separate deliverables
+      - name: Build ISO and prepare source release bundle
         id: package
         shell: bash
         env:
           VARIANT: ${{ steps.variant.outputs.variant }}
+          TARGET: ${{ steps.variant.outputs.target }}
         run: |
           set -euo pipefail
-          nix build ".#${{ steps.variant.outputs.target }}" --show-trace -L --out-link result
+          nix build ".#$TARGET" --show-trace -L --out-link result
           test -d result/iso
           mapfile -t images < <(find -L result/iso -maxdepth 1 -type f -name '*.iso' -print)
           if [[ ${#images[@]} -ne 1 ]]; then
@@ -131,146 +199,183 @@ jobs:
             exit 1
           fi
 
-          mkdir -p dist/iso dist/metadata/source
+          mkdir -p dist/iso
           iso_path="dist/iso/$iso_name"
           cp "${images[0]}" "$iso_path"
-
-          # Bundle the exact source snapshot and lock file separately from the
-          # raw ISO. This keeps the non-ISO build material reproducible/offline.
-          tar \
-            --exclude='./.git' \
-            --exclude='./result' \
-            --exclude='./dist' \
-            --exclude='./.direnv' \
-            -cf - . | tar -xf - -C dist/metadata/source
-
           iso_sha256="$(sha256sum "$iso_path" | awk '{print $1}')"
-          printf '%s  %s\n' "$iso_sha256" "$iso_name" > dist/metadata/SHA256SUMS
+          printf '%s  %s\n' "$iso_sha256" "$iso_name" > dist/SHA256SUMS
 
-          {
-            printf 'Variant: %s\n' "$VARIANT"
-            printf 'ISO: %s\n' "$iso_name"
-            printf 'SHA256: %s\n' "$iso_sha256"
-            printf 'Commit: %s\n' "$GITHUB_SHA"
-            printf 'Built: %s\n' "$(date -u +%FT%TZ)"
-          } > dist/metadata/BUILD-INFO.txt
-
-          metadata_name="nixos-cn-live-${VARIANT}-metadata-${GITHUB_SHA:0:12}.zip"
-          python3 - "$metadata_name" <<'PYZIP'
-          from pathlib import Path
-          from zipfile import ZIP_DEFLATED, ZipFile
-          import sys
-
-          output = Path("dist") / sys.argv[1]
-          source = Path("dist/metadata")
-          with ZipFile(output, "w", compression=ZIP_DEFLATED, compresslevel=6) as archive:
-              for item in sorted(source.rglob("*")):
-                  if item.is_file():
-                      archive.write(item, item.relative_to(source))
-          print(f"Created {output} ({output.stat().st_size} bytes)")
-          PYZIP
-
-          echo "iso_path=$iso_path" >> "$GITHUB_OUTPUT"
-          echo "iso_name=$iso_name" >> "$GITHUB_OUTPUT"
-          echo "metadata_path=dist/$metadata_name" >> "$GITHUB_OUTPUT"
-          echo "metadata_name=$metadata_name" >> "$GITHUB_OUTPUT"
-          du -h "$iso_path" "dist/$metadata_name"
-
-          if ! cmp -s "$RUNNER_TEMP/flake.lock.before" flake.lock; then
-            echo "The build modified flake.lock; refusing to publish a non-reproducible artifact." >&2
-            diff -u "$RUNNER_TEMP/flake.lock.before" flake.lock || true
+          if ! cmp -s "$RUNNER_TEMP/nixos-cn-live-flake.lock.before" flake.lock; then
+            echo "The build modified flake.lock; refusing to publish a changed dependency snapshot." >&2
+            diff -u "$RUNNER_TEMP/nixos-cn-live-flake.lock.before" flake.lock || true
             exit 1
           fi
 
-      # upload-artifact's archive:false stores a single file as-is. The ISO is
-      # already internally compressed (SquashFS); do not wrap it in another ZIP.
-      - name: Upload raw ISO as a standalone artifact
+          echo "iso_name=$iso_name" >> "$GITHUB_OUTPUT"
+          echo "ISO SHA256: $iso_sha256"
+
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            release_dir="dist/release"
+            source_dir="$RUNNER_TEMP/nixos-cn-live-release-source"
+            mkdir -p "$release_dir" "$source_dir"
+
+            # Export the exact tag source, then add the lock used by this build.
+            git archive --format=tar "$GITHUB_SHA" | tar -xf - -C "$source_dir"
+            cp flake.lock "$source_dir/flake.lock"
+            cp flake.lock "$release_dir/flake.lock"
+
+            source_archive_name="nixos-cn-live-${GITHUB_REF_NAME}-source.tar.gz"
+            tar -czf "$release_dir/$source_archive_name" -C "$source_dir" .
+            release_bundle_artifact_name="nixos-cn-live-release-inputs-${GITHUB_SHA:0:12}"
+
+            echo "source_archive_name=$source_archive_name" >> "$GITHUB_OUTPUT"
+            echo "release_bundle_artifact_name=$release_bundle_artifact_name" >> "$GITHUB_OUTPUT"
+            du -h "$release_dir/flake.lock" "$release_dir/$source_archive_name"
+          fi
+
+      - name: Upload raw ISO as a temporary build artifact
+        if: success()
         uses: actions/upload-artifact@v7.0.2
         with:
           name: ${{ steps.package.outputs.iso_name }}
-          path: ${{ steps.package.outputs.iso_path }}
+          path: dist/iso/${{ steps.package.outputs.iso_name }}
           archive: false
           if-no-files-found: error
           retention-days: 30
 
-      # Metadata is deliberately a separate ZIP so the ISO can be downloaded
-      # directly without extracting a ZIP containing a multi-GB image.
-      - name: Upload metadata ZIP as a separate artifact
+      - name: Upload resolved Flake lock for version pinning
+        if: always() && steps.lock.outputs.artifact_name != ''
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: ${{ steps.package.outputs.metadata_name }}
-          path: ${{ steps.package.outputs.metadata_path }}
-          archive: false
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Upload resolved flake.lock when a later build step fails
-        if: failure() && hashFiles('flake.lock') != ''
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: nixos-cn-live-flake-lock-${{ github.run_id }}
+          name: ${{ steps.lock.outputs.artifact_name }}
           path: flake.lock
-          if-no-files-found: ignore
+          archive: false
+          if-no-files-found: error
           retention-days: 30
 
-  # Only this tag-only job has write permission. The build job executes
-  # repository-controlled Nix and shell code and therefore stays read-only.
+      - name: Upload source and lock bundle for a version Release
+        if: success() && startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ steps.package.outputs.release_bundle_artifact_name }}
+          path: dist/release/
+          if-no-files-found: error
+          retention-days: 30
+
+  # Version branches keep their own lock. The lock is committed even when the
+  # first ISO build fails, so a retry uses the exact same dependency snapshot.
+  # Only this job receives contents: write.
   publish-release:
-    name: Publish tagged ISO release
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    name: Pin version lock and publish source
+    if: >-
+      always() &&
+      needs.build.outputs.lock_artifact_name != '' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/v'))
     needs: build
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
     env:
+      GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      LOCK_ARTIFACT_NAME: ${{ needs.build.outputs.lock_artifact_name }}
+      RELEASE_BUNDLE_ARTIFACT_NAME: ${{ needs.build.outputs.release_bundle_artifact_name }}
+      SOURCE_ARCHIVE_NAME: ${{ needs.build.outputs.source_archive_name }}
 
     steps:
-      - name: Download raw ISO artifact
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ISO_NAME: ${{ needs.build.outputs.iso_name }}
-        run: |
-          set -euo pipefail
-          mkdir -p dist/iso
-          gh run download "$GITHUB_RUN_ID" --name "$ISO_NAME" --dir dist/iso
-          test -s "dist/iso/$ISO_NAME"
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
 
-      - name: Download metadata ZIP artifact
-        env:
-          GH_TOKEN: ${{ github.token }}
-          METADATA_NAME: ${{ needs.build.outputs.metadata_name }}
-        run: |
-          set -euo pipefail
-          mkdir -p dist/metadata
-          gh run download "$GITHUB_RUN_ID" --name "$METADATA_NAME" --dir dist/metadata
-          test -s "dist/metadata/$METADATA_NAME"
-
-      - name: Publish GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ISO_NAME: ${{ needs.build.outputs.iso_name }}
-          METADATA_NAME: ${{ needs.build.outputs.metadata_name }}
+      - name: Download resolved Flake lock
         shell: bash
         run: |
           set -euo pipefail
-          iso_path="dist/iso/$ISO_NAME"
-          metadata_path="dist/metadata/$METADATA_NAME"
-          iso_size="$(stat -c '%s' "$iso_path")"
-          release_assets=("$metadata_path")
+          mkdir -p "$RUNNER_TEMP/lock-artifact"
+          gh run download "$GITHUB_RUN_ID" --name "$LOCK_ARTIFACT_NAME" --dir "$RUNNER_TEMP/lock-artifact"
+          test -s "$RUNNER_TEMP/lock-artifact/flake.lock"
 
-          # GitHub Release assets have a per-file size ceiling. Keep the ISO
-          # in Actions Artifacts regardless; upload it to Releases when small.
-          if (( iso_size <= 1900000000 )); then
-            release_assets+=("$iso_path")
+      - name: Commit the lock to its version branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          version_branch="$GITHUB_REF_NAME"
+          lock_path="$RUNNER_TEMP/lock-artifact/flake.lock"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code origin "refs/heads/$version_branch" >/dev/null 2>&1; then
+            git fetch --no-tags origin "+refs/heads/$version_branch:refs/remotes/origin/$version_branch"
+            remote_ref="refs/remotes/origin/$version_branch"
+            if git cat-file -e "$remote_ref:flake.lock" 2>/dev/null; then
+              git show "$remote_ref:flake.lock" > "$RUNNER_TEMP/existing-flake.lock"
+              if ! cmp -s "$RUNNER_TEMP/existing-flake.lock" "$lock_path"; then
+                echo "The existing $version_branch flake.lock differs from this build. It is immutable during normal builds; refusing to overwrite it." >&2
+                exit 1
+              fi
+              echo "$version_branch already contains the exact Flake lock used by this build."
+            else
+              git checkout --detach "$remote_ref"
+              install -m 0644 "$lock_path" flake.lock
+              git add -f flake.lock
+              git commit -m "Pin flake.lock for $version_branch [ci skip]"
+              git push origin "HEAD:refs/heads/$version_branch"
+            fi
           else
-            echo "ISO is larger than 1.9 GB; publishing metadata only. The raw ISO remains in Actions Artifacts."
+            if [[ "$GITHUB_REF" == refs/heads/* ]]; then
+              echo "The version branch disappeared while its workflow was running: $version_branch" >&2
+              exit 1
+            fi
+            git checkout --detach "$GITHUB_SHA"
+            install -m 0644 "$lock_path" flake.lock
+            git add -f flake.lock
+            git commit -m "Pin flake.lock for $version_branch [ci skip]"
+            git push origin "HEAD:refs/heads/$version_branch"
           fi
 
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "${release_assets[@]}" --clobber
+      - name: Download source bundle
+        if: needs.build.result == 'success' && startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/release
+          gh run download "$GITHUB_RUN_ID" --name "$RELEASE_BUNDLE_ARTIFACT_NAME" --dir dist/release
+          test -s dist/release/flake.lock
+          test -s "dist/release/$SOURCE_ARCHIVE_NAME"
+
+      - name: Publish Flake lock and source archive
+        if: needs.build.result == 'success' && startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          lock_path="dist/release/flake.lock"
+          source_path="dist/release/$SOURCE_ARCHIVE_NAME"
+          test -s "$lock_path"
+          test -s "$source_path"
+
+          notes="Personal NixOS CN Live source snapshot for $tag. The attached source archive includes the exact flake.lock used by CI. No ISO is published in this Release."
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            # Keep the Release focused on the lock and source snapshot. Remove
+            # older ISO/metadata assets left by previous workflow revisions.
+            while IFS= read -r asset; do
+              [[ -z "$asset" ]] && continue
+              if [[ "$asset" != "flake.lock" && "$asset" != "$SOURCE_ARCHIVE_NAME" ]]; then
+                gh release delete-asset "$tag" "$asset" --yes
+              fi
+            done < <(gh release view "$tag" --json assets --jq '.assets[].name')
+
+            gh release upload "$tag" "$lock_path" "$source_path" --clobber
+            gh release edit "$tag" --title "NixOS CN Live $tag" --notes "$notes"
           else
-            gh release create "$GITHUB_REF_NAME" "${release_assets[@]}" \\
-              --title "NixOS CN Live $GITHUB_REF_NAME" \\
-              --notes "Automated NixOS CN Live build. The ISO is published as a standalone asset; metadata and SHA256 are in the metadata ZIP."
+            gh release create "$tag" "$lock_path" "$source_path" \
+              --title "NixOS CN Live $tag" \
+              --notes "$notes"
           fi
+
+          echo "Release $tag now contains flake.lock and the matching source archive; no ISO asset is uploaded."

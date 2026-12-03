@@ -3,6 +3,9 @@
 let
   morandiCss =
     "${config.xdg.configHome}/Code/User/morandi-vscode.css";
+  
+  morandiCssUrl =
+    "https://cdn.jsdelivr.net/gh/liuxunchenglxc/my_vscode_markdown_style@main/morandi-vscode.css";
 
   markdownPdfPlus =
     pkgs.nix-vscode-extensions.vscode-marketplace-release
@@ -22,7 +25,7 @@ let
     "terminal.integrated.defaultProfile.linux" = "bash";
 
     # Markdown Preview stylesheet: use an absolute filesystem path.
-    "markdown.styles" = [ morandiCss ];
+    "markdown.styles" = [ morandiCssUrl ];
 
     # Markdown PDF Plus
     "markdown-pdf-plus.CSSPath" = morandiCss;

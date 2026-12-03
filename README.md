@@ -10,12 +10,17 @@
 
 ## 已知问题
 
-* VSCode无法正常加载Markdown样式表（似乎是Markdown样式表有问题，Windows下也无法加载）
+### 待处理
+
 * 腾讯会议笔记本摄像头无法使用，屏幕共享无法使用
 * Stellarium DE440星历表未正确激活
 * qBittorrent 未成功配置搜索插件
 * Jackett 未成功配置任何配置
 * Shift + Super + D 开启后的分辨率管理软件，应用后导致 Kernel Panic，需要替换成之前提交中的软件。这个软件虽然界面好看一些，但是不管用。
+
+### 已处理，待验证
+
+* VSCode无法正常加载Markdown样式表（似乎是Markdown样式表有问题，Windows下也无法加载）：通过将路径改为CDN下载，Windows验证通过。
 
 ## 构建与版本锁定
 

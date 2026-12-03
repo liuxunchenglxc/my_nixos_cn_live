@@ -32,6 +32,39 @@ let
     };
   });
 
+  # WPS bundles Qt 5. Wayland-native Qt 6 input settings alone do not expose
+  # the Qt 5 Fcitx platform-input-context plugin required by this application.
+  wpsofficeWithFcitx = pkgs.symlinkJoin {
+    name = "wpsoffice-cn-fcitx5";
+    paths = [ pkgs.wpsoffice-cn ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      for executable in \${pkgs.wpsoffice-cn}/bin/*; do
+        [ -x "$executable" ] || continue
+        name="$(basename "$executable")"
+        rm -f "$out/bin/$name"
+        makeWrapper "$executable" "$out/bin/$name" \\
+          --set QT_IM_MODULE fcitx \\
+          --prefix QT_PLUGIN_PATH : "\${pkgs.libsForQt5.fcitx5-qt}/\${pkgs.libsForQt5.qtbase.qtPluginPrefix}"
+      done
+    '';
+  };
+
+  # Nixpkgs already provides WeMeet's Wayland screen-share hook and camera
+  # EGL compatibility shim. Prefer Mesa's EGL vendor for its X11 camera/render
+  # surfaces on hybrid NVIDIA/Wayland systems, while retaining that hook.
+  wemeetWithMesaEgl = pkgs.symlinkJoin {
+    name = "wemeet";
+    paths = [ pkgs.wemeet ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      rm -f "$out/bin/wemeet"
+      makeWrapper \${pkgs.wemeet}/bin/wemeet "$out/bin/wemeet" \\
+        --set __EGL_VENDOR_LIBRARY_FILENAMES \\
+          "\${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json"
+    '';
+  };
+
 in
 {
   programs.firefox.enable = true;
@@ -65,7 +98,7 @@ in
     qbittorrent-enhanced
 
     # Office
-    wpsoffice-cn
+    wpsofficeWithFcitx
 
     # PDF tools
     pdf4qt
@@ -76,7 +109,7 @@ in
     wechatPinned
 
     # 腾讯会议
-    wemeet
+    wemeetWithMesaEgl
 
     # Raster graphics
     gimp

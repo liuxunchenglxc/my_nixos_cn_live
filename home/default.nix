@@ -1,5 +1,12 @@
 { pkgs, inputs, lib, ... }:
 let
+  # Explicit path avoids relying on Stellarium's runtime data-directory search.
+  stellariumDE440 = pkgs.fetchurl {
+    name = "linux_p1550p2650.440";
+    url = "https://github.com/liuxunchenglxc/my_nixos_bins_version/releases/download/DE440-20261202/linux_p1550p2650.440";
+    hash = "sha256-KZFVdtCmVVdmuZSFrDBW7kFeht9PzigmEcMa+zKa0GI=";
+  };
+
   fcitx5Profile = pkgs.writeText "fcitx5-profile" ''
     [Groups/0]
     Name=Default
@@ -45,6 +52,20 @@ let
     cfg="$HOME/.stellarium/config.ini"
 
     mkdir -p "$HOME/.stellarium"
+    # Convert a store symlink or a non-writable leftover into a regular
+    # user-owned file so Stellarium can save the selected location.
+    if [ -L "$cfg" ] || { [ -e "$cfg" ] && [ ! -w "$cfg" ]; }; then
+      tmp="$(mktemp "$HOME/.stellarium/config.ini.migrate.XXXXXX")"
+      if [ -r "$cfg" ]; then
+        cp -L "$cfg" "$tmp"
+      else
+        : > "$tmp"
+      fi
+      rm -f "$cfg"
+      mv "$tmp" "$cfg"
+    fi
+    touch "$cfg"
+    chmod u+rw "$cfg"
 
     ${pkgs.python3}/bin/python3 - "$cfg" <<'PY'
 import re
@@ -112,6 +133,7 @@ lines = ensure_settings(
     "astro",
     {
         "flag_use_de440": "true",
+        "de440_path": "${stellariumDE440}",
     },
 )
 
@@ -126,6 +148,7 @@ lines = ensure_settings(
 )
 
 path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+path.chmod(0o644)
 PY
   '';
 
@@ -216,8 +239,8 @@ in
   programs.noctalia.enable = true;
   programs.noctalia.settings.theme = {
     mode = "dark";
-    source = "builtin";
-    builtin = "Catppuccin";
+    source = "wallpaper";
+    wallpaper_scheme = "soft";
   };
   # Noctalia is started from the Niri config below, so we avoid a second
   # systemd user activation path.
@@ -236,16 +259,12 @@ in
     # Browse personal wallpaper collection.
     directory = "/home/nixos/Pictures/Wallpapers";
 
-    # Keep Catppuccin Mocha as the initial wallpaper.
+    # Default to the selected image from the personal wallpaper repository.
     default.path =
-      "${pkgs.nixos-artwork.wallpapers.catppuccin-mocha.gnomeFilePath}";
+      "${inputs.wallpapers}/mick-haupt-6Ij_OHmhJgw-unsplash.jpg";
 
     fill_mode = "crop";
   };
-
-  # VS Code Markdown theme
-  xdg.configFile."Code/User/morandi-vscode.css".source =
-    "${inputs.vscode-markdown-style}/morandi-vscode.css";
 
   programs.kitty.enable = true;
   programs.foot.enable = false;

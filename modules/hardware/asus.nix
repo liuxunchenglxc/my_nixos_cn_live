@@ -27,36 +27,19 @@ in
     # UPower provides the battery charge-threshold D-Bus interface.
     services.upower.enable = true;
 
-    # ROG Control requires gdbus; busctl is provided by systemd.
-    environment.systemPackages = [
-      pkgs.glib
-    ];
-
-    # Enable the UPower battery charge threshold on every boot.
-    systemd.services.upower-charge-threshold = {
-      description = "Enable UPower battery charge threshold";
-
+    # Apply an actual charge ceiling through asusd/asusctl. Merely enabling
+    # UPower's threshold interface does not set a percentage and can leave the
+    # embedded controller free to charge to 100%.
+    systemd.services.asus-battery-charge-limit = {
+      description = "Set ASUS battery charge limit to 80 percent";
       wantedBy = [ "multi-user.target" ];
-      requires = [ "upower.service" ];
-      after = [ "upower.service" ];
+      requires = [ "asusd.service" ];
+      after = [ "asusd.service" ];
 
-      serviceConfig.Type = "oneshot";
-
-      script = ''
-        battery="$(${config.services.upower.package}/bin/upower -e \
-          | ${pkgs.gnugrep}/bin/grep -m1 '/battery_')"
-
-        if [ -z "$battery" ]; then
-          echo "No UPower battery device found" >&2
-          exit 1
-        fi
-
-        ${pkgs.systemd}/bin/busctl call \
-          org.freedesktop.UPower \
-          "$battery" \
-          org.freedesktop.UPower.Device \
-          EnableChargeThreshold b true
-      '';
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = "${config.services.asusd.package}/bin/asusctl battery limit 80";
+      };
     };
 
     # ============================================================

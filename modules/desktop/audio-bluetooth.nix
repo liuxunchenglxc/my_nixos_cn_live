@@ -11,6 +11,23 @@
   };
   services.pulseaudio.enable = false;
 
+  # Keep ALSA playback nodes awake. WirePlumber's default suspend timeout
+  # powers down idle outputs, which can cause audible relay/pop clicks when
+  # headphones wake up again.
+  services.pipewire.wireplumber.extraConfig."99-disable-alsa-suspend" = {
+    "monitor.alsa.rules" = [
+      {
+        matches = [
+          { "node.name" = "~alsa_output.*"; }
+          { "node.name" = "~alsa_input.*"; }
+        ];
+        actions.update-props = {
+          "session.suspend-timeout-seconds" = 0;
+        };
+      }
+    ];
+  };
+
   hardware.bluetooth.enable = true;
 
   services.upower.enable = true;

@@ -1,22 +1,32 @@
 #!/usr/bin/env python3
-"""Enable Jackett's public indexers using their default setup configuration."""
+"""Enable Jackett public indexers using their default setup configuration."""
 
 from __future__ import annotations
 
 import json
 import os
 import time
+from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
-BASE_URL = os.environ.get("JACKETT_URL", "http://127.0.0.1:9117").rstrip("/") + "/api/v2.0/indexers"
+API_ROOT = os.environ.get("JACKETT_URL", "http://127.0.0.1:9117").rstrip("/") + "/api/v2.0"
+SERVER_CONFIG = Path(os.environ.get("JACKETT_DATA_DIR", "/var/lib/jackett")) / "ServerConfig.json"
+API_KEY = ""
+
+
+def authenticated_url(path: str) -> str:
+    if not API_KEY:
+        raise RuntimeError("Jackett API key has not been loaded.")
+    url = API_ROOT + path
+    return url + ("&" if "?" in url else "?") + urlencode({"apikey": API_KEY})
 
 
 def api(path: str = "", method: str = "GET", payload=None, timeout: int = 15):
     data = None if payload is None else json.dumps(payload).encode("utf-8")
     request = Request(
-        BASE_URL + path,
+        authenticated_url(path),
         data=data,
         method=method,
         headers={"Accept": "application/json", "Content-Type": "application/json"},
@@ -28,8 +38,28 @@ def api(path: str = "", method: str = "GET", payload=None, timeout: int = 15):
         return json.loads(body.decode("utf-8"))
 
 
+def wait_for_jackett(timeout: int = 180) -> None:
+    global API_KEY
+    deadline = time.monotonic() + timeout
+    last_error: Exception | None = None
+    while time.monotonic() < deadline:
+        try:
+            server_config = json.loads(SERVER_CONFIG.read_text(encoding="utf-8"))
+            api_key = server_config.get("APIKey", "")
+            if not isinstance(api_key, str) or not api_key:
+                raise RuntimeError("Jackett ServerConfig.json has no APIKey.")
+            API_KEY = api_key
+            api("/indexers", timeout=5)
+            return
+        except (OSError, json.JSONDecodeError, HTTPError, URLError, TimeoutError, RuntimeError) as error:
+            last_error = error
+            time.sleep(2)
+    raise RuntimeError(f"Jackett did not become ready: {last_error}")
+
+
 def main() -> None:
-    indexers = api()
+    wait_for_jackett()
+    indexers = api("/indexers")
     if not isinstance(indexers, list):
         raise RuntimeError("Jackett returned an unexpected indexer list.")
 
@@ -49,12 +79,11 @@ def main() -> None:
             continue
         encoded_id = quote(indexer_id, safe="")
         try:
-            # This mirrors Jackett's Add Indexer workflow: GET the default
-            # setup form, then POST those defaults back to the same endpoint.
-            config = api(f"/{encoded_id}/config")
+            # Jackett's API requires its API key on every /api/v2.0 request.
+            config = api(f"/indexers/{encoded_id}/config")
             if not isinstance(config, list):
                 raise RuntimeError("unexpected indexer configuration response")
-            api(f"/{encoded_id}/config", method="POST", payload=config)
+            api(f"/indexers/{encoded_id}/config", method="POST", payload=config)
             enabled += 1
             print(f"[enabled] {name}")
         except (HTTPError, URLError, TimeoutError, ValueError, RuntimeError) as error:

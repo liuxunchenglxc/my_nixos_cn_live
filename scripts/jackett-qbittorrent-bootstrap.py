@@ -9,6 +9,7 @@ import pwd
 import tempfile
 import time
 from pathlib import Path
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 JACKETT_DATA_DIR = Path(os.environ["JACKETT_DATA_DIR"])
@@ -21,10 +22,18 @@ QBT_HOME = Path(os.environ.get("QBT_HOME", "/home/nixos"))
 QBT_ENGINE_DIR = QBT_HOME / ".local/share/qBittorrent/nova3/engines"
 QBT_CONFIG_FILE = QBT_HOME / ".config/qBittorrent/qBittorrent.conf"
 JACKETT_PLUGIN_SOURCE = Path(os.environ["JACKETT_PLUGIN_SOURCE"])
+API_KEY = ""
+
+
+def authenticated_url(path: str) -> str:
+    if not API_KEY:
+        raise RuntimeError("Jackett API key has not been loaded.")
+    url = JACKETT_URL + path
+    return url + ("&" if "?" in url else "?") + urlencode({"apikey": API_KEY})
 
 
 def http_get(path: str, timeout: int = 5) -> bytes:
-    request = Request(JACKETT_URL + path, headers={"Accept": "application/json"})
+    request = Request(authenticated_url(path), headers={"Accept": "application/json"})
     with urlopen(request, timeout=timeout) as response:
         return response.read()
 
@@ -32,7 +41,7 @@ def http_get(path: str, timeout: int = 5) -> bytes:
 def jackett_json(path: str, method: str = "GET", payload=None, timeout: int = 10):
     body = None if payload is None else json.dumps(payload).encode("utf-8")
     request = Request(
-        JACKETT_URL + path,
+        authenticated_url(path),
         data=body,
         method=method,
         headers={"Accept": "application/json", "Content-Type": "application/json"},
@@ -45,14 +54,19 @@ def jackett_json(path: str, method: str = "GET", payload=None, timeout: int = 10
 
 
 def wait_for_jackett(timeout: int = 120) -> None:
+    global API_KEY
     deadline = time.monotonic() + timeout
     last_error: Exception | None = None
     while time.monotonic() < deadline:
         try:
-            if SERVER_CONFIG.is_file():
-                http_get("/api/v2.0/indexers", timeout=3)
-                return
-        except Exception as error:  # Jackett may still be starting.
+            server_config = json.loads(SERVER_CONFIG.read_text(encoding="utf-8"))
+            api_key = server_config.get("APIKey", "")
+            if not isinstance(api_key, str) or not api_key:
+                raise RuntimeError("Jackett ServerConfig.json has no APIKey.")
+            API_KEY = api_key
+            http_get("/api/v2.0/indexers", timeout=3)
+            return
+        except Exception as error:  # Jackett may still be starting or rewriting its config.
             last_error = error
         time.sleep(2)
     raise RuntimeError(f"Jackett did not become ready: {last_error}")
@@ -89,8 +103,6 @@ def update_flaresolverr_url() -> None:
         return
 
     config = jackett_json("/api/v2.0/server/config")
-    # Jackett's DTO uses lower-case JSON property names. Keep a defensive
-    # fallback for older builds that may serialize PascalCase names.
     url_key = "flaresolverrurl" if "flaresolverrurl" in config else "FlareSolverrUrl"
     timeout_key = (
         "flaresolverr_maxtimeout"
@@ -172,8 +184,8 @@ def install_qbittorrent_plugin(api_key: str) -> None:
     user = pwd.getpwnam(QBT_USER)
     uid, gid = user.pw_uid, user.pw_gid
 
-    # Create the XDG paths as the desktop user. The search plugin directory
-    # must be writable because qBittorrent keeps jackett.json beside jackett.py.
+    # Create the XDG paths as the desktop user. qBittorrent keeps jackett.json
+    # next to jackett.py, so this directory must remain writable.
     for directory in (
         QBT_HOME / ".local",
         QBT_HOME / ".local/share",

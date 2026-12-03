@@ -42,6 +42,10 @@
     inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
 
+  # This is a Wayland-only Niri image. The graphical installer profile enables
+  # X.Org by default; Niri and xwayland-satellite provide the required Wayland
+  # and XWayland paths without starting a second X server or xterm session.
+  services.xserver.enable = lib.mkForce false;
   services.xserver.desktopManager.xterm.enable = lib.mkForce false;
 
   # The source tree is copied into the ISO store so the live session has a

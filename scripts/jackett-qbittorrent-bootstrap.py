@@ -237,6 +237,16 @@ def install_qbittorrent_plugin(api_key: str) -> None:
     else:
         print("qBittorrent: jackett.py is current.")
 
+    # The upstream search-plugins repository is GPL-2.0; ship its notice
+    # alongside the copied engine rather than relying only on the store source.
+    plugin_license_source = JACKETT_PLUGIN_SOURCE.parents[2] / "LICENSE"
+    if not plugin_license_source.is_file():
+        raise RuntimeError(f"Missing upstream search-plugin license: {plugin_license_source}")
+    license_target = QBT_ENGINE_DIR / "LICENSE"
+    license_bytes = plugin_license_source.read_bytes()
+    if not license_target.exists() or license_target.read_bytes() != license_bytes:
+        atomic_write(license_target, license_bytes, 0o644, uid, gid)
+
     plugin_config = {
         "api_key": api_key,
         "url": JACKETT_URL,

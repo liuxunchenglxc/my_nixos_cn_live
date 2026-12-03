@@ -18,7 +18,7 @@
 | 组件 | 配置位置 | 采用理由 |
 |---|---|---|
 | Niri | `modules/desktop/niri.nix` | Wayland 合成器；使用滚动式平铺工作区 |
-| Noctalia | `home/default.nix`, `hosts/live.nix` | Home Manager 管理设置；同一 Flake 包同时进入系统 profile，确保 Niri 的启动项和 IPC 命令在无登录 Shell 的会话里也能找到 |
+| Noctalia | `home/default.nix`, `hosts/live.nix` | Home Manager 和系统 profile 显式使用同一个锁定 Flake 包，避免从根 Nixpkgs 再安装第二个版本 |
 | greetd + tuigreet | `modules/desktop/niri.nix` | Live 环境直接进入 Niri；退出后回到终端登录界面 |
 | Kitty / Foot | `home/default.nix`, `modules/tools/live-tools.nix` | Home Manager 管理用户配置；可执行文件同时进入系统 profile，确保 Niri 快捷键可直接调用 |
 | Thunar | `modules/tools/live-tools.nix` | 图形文件管理器 |

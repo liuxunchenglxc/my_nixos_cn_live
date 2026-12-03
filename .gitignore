@@ -2,3 +2,8 @@
 /dist
 /.direnv
 .direnv
+
+# Python syntax checks and local test runs
+__pycache__/
+*.py[cod]
+.pytest_cache/

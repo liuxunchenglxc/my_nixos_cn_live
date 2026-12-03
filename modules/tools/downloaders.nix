@@ -81,6 +81,7 @@ in
     requires = [ "jackett.service" "jackett-qbittorrent-bootstrap.service" ];
     after = [ "jackett.service" "jackett-qbittorrent-bootstrap.service" ];
     environment.JACKETT_URL = "http://127.0.0.1:${toString jackettCfg.port}";
+    environment.JACKETT_DATA_DIR = jackettCfg.dataDir;
     serviceConfig = {
       Type = "oneshot";
       ExecStart = "${pkgs.python3}/bin/python3 ${../../scripts/jackett-enable-public-indexers.py}";

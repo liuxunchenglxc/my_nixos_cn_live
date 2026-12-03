@@ -14,7 +14,7 @@
 ## 桌面与系统组件
 
 - **Niri Display Settings**：源代码通过 Flake input niri-display-settings 固定，upstream repository 随附 MIT LICENSE：https://github.com/SHORiN-KiWATA/niri-display-settings
-- **Noctalia**：通过 Flake input 固定至上游 Cachix 分支快照；许可证及其依赖见 https://github.com/noctalia-dev/noctalia
+- **Noctalia**：通过 Flake input 固定至上游 Cachix 分支快照；MIT LICENSE 随 Live 镜像安装到 `/etc/nixos-cn-third-party-licenses/noctalia/LICENSE`。依赖见 https://github.com/noctalia-dev/noctalia
 - **Clash Mi**：系统使用固定版本的官方 AppImage 并由 Nix 包装；应用源代码及许可证见 https://github.com/KaringX/clashmi
 - **qBittorrent Jackett 搜索插件**：从锁定的 qbittorrent/search-plugins 输入复制 `nova3/engines/jackett.py`；上游仓库采用 GNU GPL version 2，bootstrap 会将上游 LICENSE 与插件一同安装到用户的搜索引擎目录。
 - **Waterfox、WPS、微信、腾讯会议、FDM、Steam、NVIDIA**：根据软件源与 Nixpkgs package metadata 采用各自许可证、专有软件许可或再分发条款。不能把它们统称为本仓库原创软件，也不能把本仓库的 AGPL-3.0 LICENSE 理解为替这些软件重新授权。

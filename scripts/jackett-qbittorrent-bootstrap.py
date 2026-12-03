@@ -99,7 +99,7 @@ def atomic_write(path: Path, content: bytes, mode: int, uid: int, gid: int) -> N
         raise
 
 
-def ensure_owned_directory(path: Path, uid: int, gid: int, mode: int = 0o755) -> None:
+def ensure_owned_directory(path: Path, uid: int, gid: int, mode: int = 0o700) -> None:
     # This function runs after the service has dropped root. Reject symlinks
     # and unexpected ownership instead of following paths or changing owners.
     if path.is_symlink():
@@ -195,7 +195,7 @@ def set_qbittorrent_search_enabled(uid: int, gid: int) -> None:
         output.extend(["[Preferences]", r"Search\SearchEnabled=true"])
 
     content = ("\n".join(output).rstrip() + "\n").encode("utf-8")
-    atomic_write(QBT_CONFIG_FILE, content, 0o644, uid, gid)
+    atomic_write(QBT_CONFIG_FILE, content, 0o600, uid, gid)
 
 
 def drop_privileges(user_name: str) -> None:

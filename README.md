@@ -16,7 +16,7 @@
 
 ### 已处理，待验证
 
-* 腾讯会议笔记本摄像头与屏幕共享：保留 Nixpkgs WeMeet 自带的摄像头兼容库和 Wayland 屏幕共享 Hook；启动器改用 XWayland/XCB，并显式选择 Mesa EGL，仍需在笔记本实机验证摄像头与共享链路。
+* 腾讯会议笔记本摄像头与屏幕共享：保留 Nixpkgs WeMeet 自带的摄像头兼容库和 Wayland 屏幕共享 Hook；启动器改用 XWayland/XCB，EGL 厂商交由 GLVND 自动选择，不强制绕过 NVIDIA EGL；仍需在笔记本实机验证摄像头与共享链路。
 * Stellarium DE440：改为在每次启动 Stellarium 前写入可写的用户配置，显式启用 DE440 并设置星历文件绝对路径，保留其他用户配置；仍需确认应用实际加载 DE440。
 * qBittorrent 搜索插件：启动初始化任务将 Jackett Nova3 插件、API 配置和搜索开关写入当前用户目录；FlareSolverr 配置失败不再阻止插件安装，仍需在 qBittorrent 中验证搜索。
 * Jackett：公共索引器配置任务改为独立等待 Jackett 并以服务账户运行，不再依赖 qBittorrent 初始化；定时器会重试未配置索引器，仍需检查实际启用结果。

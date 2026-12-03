@@ -1,12 +1,5 @@
 { pkgs, inputs, lib, ... }:
 let
-  # Explicit path avoids relying on Stellarium's runtime data-directory search.
-  stellariumDE440 = pkgs.fetchurl {
-    name = "linux_p1550p2650.440";
-    url = "https://github.com/liuxunchenglxc/my_nixos_bins_version/releases/download/DE440-20261202/linux_p1550p2650.440";
-    hash = "sha256-KZFVdtCmVVdmuZSFrDBW7kFeht9PzigmEcMa+zKa0GI=";
-  };
-
   fcitx5Profile = pkgs.writeText "fcitx5-profile" ''
     [Groups/0]
     Name=Default
@@ -45,111 +38,6 @@ let
             receive_notify_gfx_status: false,
         ),
     )
-  '';
-
-  #### Stellarium DE440 enable and CN
-  stellariumConfigInit = pkgs.writeShellScript "stellarium-config-init" ''
-    cfg="$HOME/.stellarium/config.ini"
-
-    mkdir -p "$HOME/.stellarium"
-    # Convert a store symlink or a non-writable leftover into a regular
-    # user-owned file so Stellarium can save the selected location.
-    if [ -L "$cfg" ] || { [ -e "$cfg" ] && [ ! -w "$cfg" ]; }; then
-      tmp="$(mktemp "$HOME/.stellarium/config.ini.migrate.XXXXXX")"
-      if [ -r "$cfg" ]; then
-        cp -L "$cfg" "$tmp"
-      else
-        : > "$tmp"
-      fi
-      rm -f "$cfg"
-      mv "$tmp" "$cfg"
-    fi
-    touch "$cfg"
-    chmod u+rw "$cfg"
-
-    ${pkgs.python3}/bin/python3 - "$cfg" <<'PY'
-import re
-import sys
-from pathlib import Path
-
-path = Path(sys.argv[1])
-lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
-
-def ensure_settings(lines, section_name, settings):
-    result = []
-    active = False
-    found = False
-    written = set()
-
-    def append_missing():
-        for key, value in settings.items():
-            if key not in written:
-                result.append(f"{key}={value}")
-                written.add(key)
-
-    for line in lines:
-        section = re.match(r"^\s*\[([^\]]+)\]\s*$", line)
-
-        if section:
-            if active:
-                append_missing()
-
-            active = section.group(1).strip().lower() == section_name.lower()
-            found |= active
-
-            result.append(line)
-            continue
-
-        if active:
-            match = re.match(r"^\s*([a-zA-Z0-9_]+)\s*=", line)
-
-            if match:
-                key = match.group(1).lower()
-
-                if key in settings:
-                    if key not in written:
-                        result.append(f"{key}={settings[key]}")
-                        written.add(key)
-                    continue
-
-        result.append(line)
-
-    if active:
-        append_missing()
-
-    if not found:
-        if result and result[-1].strip():
-            result.append("")
-
-        result.append(f"[{section_name}]")
-        append_missing()
-
-    return result
-
-
-# Enable JPL DE440 ephemeris
-lines = ensure_settings(
-    lines,
-    "astro",
-    {
-        "flag_use_de440": "true",
-        "de440_path": "${stellariumDE440}",
-    },
-)
-
-# Use Simplified Chinese
-lines = ensure_settings(
-    lines,
-    "localization",
-    {
-        "app_locale": "zh_CN",
-        "sky_locale": "zh_CN",
-    },
-)
-
-path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-path.chmod(0o644)
-PY
   '';
 
   #### TexStudio CN
@@ -222,11 +110,6 @@ in
   home.username = "nixos";
   home.homeDirectory = "/home/nixos";
   home.stateVersion = "26.05";
-
-  home.activation.enableStellariumDE440 =
-    lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      $DRY_RUN_CMD ${stellariumConfigInit}
-    '';
 
   # KDE Connect daemon
   services.kdeconnect.enable = true;

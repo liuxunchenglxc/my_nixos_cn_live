@@ -6,11 +6,34 @@
 2. Live 系统默认由 greetd 自动进入 `nixos` 用户的 Niri 会话。官方安装介质配置还会给 `root` 设置空初始密码；该镜像关闭 SSH，只应作为临时本地 Live 环境使用。
 3. Noctalia 应显示面板；`Mod+Space` 打开 Launcher，`Mod+S` 打开 Control Center。
 4. Fcitx5 应在会话启动后运行，默认 Rime 输入法为薄荷拼音全拼（`rime_mint`）；按 `Mod+Shift+Space` 切换输入法开关，按 F4 或 Ctrl+` 打开 Rime 方案菜单，可切换小鹤双拼。
-5. 按 `Mod+Shift+D` 打开 Niri Display Settings，核对分辨率、刷新率和缩放。先预览设置，确认倒计时无误后保存；应用会备份并校验 Niri 配置。
+5. 按 `Mod+Shift+D` 打开 wdisplays，核对分辨率、刷新率和缩放。应用前先确认选中的输出和模式；wdisplays 修改当前会话的显示布局，不会自动写入 Niri 配置文件。
 6. `Mod+Shift+C` 打开 GNOME Calculator。MPV 右键菜单应显示中文并在窗口/全屏模式保持固定字号，选择“退出”应结束 MPV 进程；之后应能正常再次启动 MPV。
 7. 通过 NetworkManager 连接网络；需要代理时手动打开 Clash Mi 并导入个人配置。
 
 ## 首轮功能核查
+
+检查 Stellarium 的 DE440 配置：
+
+```bash
+grep -A5 '^\[astro\]' ~/.stellarium/config.ini
+readlink -f ~/.stellarium/config.ini
+```
+
+启动 Stellarium 后，在信息/天文设置中确认 DE440 已启用；仅看到文件存在并不足以证明应用正在使用它。
+
+检查 Jackett 与 qBittorrent 自动配置：
+
+```bash
+systemctl status jackett jackett-qbittorrent-bootstrap jackett-public-indexers
+journalctl -u jackett-qbittorrent-bootstrap -b
+journalctl -u jackett-public-indexers -b
+ls -l ~/.local/share/qBittorrent/nova3/engines/jackett.py ~/.local/share/qBittorrent/nova3/engines/jackett.json
+grep -A3 '^\[Preferences\]' ~/.config/qBittorrent/qBittorrent.conf
+```
+
+在 qBittorrent 搜索选项卡中执行一次实际搜索，并分别测试 Jackett 索引器与 FlareSolverr。服务启动成功不等于索引器站点当前可用。
+
+腾讯会议需要分别测试内置摄像头预览、会议中的摄像头采集及共享整个屏幕/单个窗口；检查 `/dev/video*` 和桌面 Portal/PipeWire 日志只能帮助定位，不能替代实际通话验证。
 
 在终端运行：
 

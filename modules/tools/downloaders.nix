@@ -59,7 +59,7 @@ in
     serviceConfig = {
       Type = "oneshot";
       ExecStart = "${pkgs.python3}/bin/python3 ${../../scripts/jackett-qbittorrent-bootstrap.py}";
-      TimeoutStartSec = "5min";
+      TimeoutStartSec = "6min";
     };
   };
 
@@ -68,8 +68,8 @@ in
     description = "Periodically synchronize Jackett with qBittorrent";
     wantedBy = [ "timers.target" ];
     timerConfig = {
-      OnBootSec = "45s";
-      OnUnitActiveSec = "1h";
+      OnBootSec = "10s";
+      OnUnitActiveSec = "30min";
       Unit = "jackett-qbittorrent-bootstrap.service";
     };
   };
@@ -78,8 +78,8 @@ in
   # The timer retries failed/unreachable indexers; it does not block the desktop.
   systemd.services.jackett-public-indexers = lib.mkIf jackettCfg.enable {
     description = "Enable Jackett public indexers with their default settings";
-    requires = [ "jackett.service" "jackett-qbittorrent-bootstrap.service" ];
-    after = [ "jackett.service" "jackett-qbittorrent-bootstrap.service" ];
+    requires = [ "jackett.service" ];
+    after = [ "jackett.service" ];
     environment.JACKETT_URL = "http://127.0.0.1:${toString jackettCfg.port}";
     environment.JACKETT_DATA_DIR = jackettCfg.dataDir;
     serviceConfig = {

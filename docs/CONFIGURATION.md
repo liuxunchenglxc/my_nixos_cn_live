@@ -11,7 +11,7 @@
 | Home Manager | `flake.nix`, `hosts/live.nix` | 把 Noctalia、终端和用户 dotfiles 纳入声明式配置 |
 | NixOS 官方 Live CD 模块 | `hosts/live.nix` | 基础启动、安装工具、自动识别硬件和安装介质支持 |
 | 本地源码副本 | `hosts/live.nix` | `/etc/nixos-cn-live` 可在启动后离线查看项目源文件 |
-| CI | `.github/workflows/build-iso.yml` | 按当前分支策略解析或复用 lock、构建所选 ISO 变体；临时上传 ISO，Tag Release 保存源码和 `flake.lock` |
+| CI | `.github/workflows/build-iso.yml` | PR 默认只做 Nix 配置验证；main/版本分支和 Tag 仍构建 ISO；手动运行可选择是否构建 ISO |
 
 ### Flake lock 与个人版本
 
@@ -102,7 +102,7 @@ Rime schema 区分如下：
 |---|---|
 | 浏览器 | Firefox |
 | 文件、压缩、媒体 | Thunar、Thunar Archive Plugin、File Roller、MPV、imv |
-| 桌面辅助 | GNOME Calculator、Niri Display Settings（通过 Niri IPC 安全预览并写入显示配置） |
+| 桌面辅助 | GNOME Calculator、wdisplays（通过 wlr-output-management 调整当前显示布局） |
 | 分区和磁盘 | GParted、GNOME Disks、parted、gptfdisk |
 | 文件系统 | e2fsprogs、dosfstools、btrfs-progs、exfatprogs、ntfs3g |
 | 存储管理 | cryptsetup、lvm2、mdadm |

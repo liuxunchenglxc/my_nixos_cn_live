@@ -304,6 +304,9 @@ in
       $DRY_RUN_CMD cp ${fcitx5Profile} "$profile"
       $DRY_RUN_CMD chmod 0644 "$profile"
     fi
+    if [ -e "$profile" ] && [ ! -L "$profile" ]; then
+      $DRY_RUN_CMD chmod u+rw "$profile"
+    fi
   '';
 
   # Oh My Rime's rime_mint full-Pinyin schema is the default; Xiaohe

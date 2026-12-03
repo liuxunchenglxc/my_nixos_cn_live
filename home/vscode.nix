@@ -1,4 +1,4 @@
-{ pkgs, config, lib, ... }:
+{ pkgs, config, inputs, lib, ... }:
 
 let
   morandiCss =
@@ -8,8 +8,59 @@ let
     pkgs.nix-vscode-extensions.vscode-marketplace-release
       ."tom-latham".markdown-pdf-plus;
 
+  vscodeSettings = {
+    # Editor
+    "editor.fontSize" = 14;
+    "editor.formatOnSave" = true;
+    "editor.minimap.enabled" = false;
+
+    # Files
+    "files.autoSave" = "afterDelay";
+    "files.autoSaveDelay" = 1000;
+
+    # Terminal
+    "terminal.integrated.defaultProfile.linux" = "bash";
+
+    # Markdown Preview stylesheet: use an absolute filesystem path.
+    "markdown.styles" = [ morandiCss ];
+
+    # Markdown PDF Plus
+    "markdown-pdf-plus.CSSPath" = morandiCss;
+    "markdown-pdf-plus.pageSize" = "a4";
+    "markdown-pdf-plus.usePageStyleFromCSS" = true;
+    "markdown-pdf-plus.executablePath" = lib.getExe pkgs.chromium;
+  };
+
+  vscodeSettingsFile = pkgs.writeText "vscode-settings.json"
+    (builtins.toJSON vscodeSettings);
+
 in
 {
+
+  # VS Code must own a normal writable settings.json. Home Manager's
+  # userSettings option creates a store symlink, which the application cannot
+  # update. Seed the defaults once, then preserve the user's edits.
+  home.activation.installWritableVSCodeSettings =
+    lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      config_dir="$HOME/.config/Code/User"
+      settings="$config_dir/settings.json"
+      stylesheet="$config_dir/morandi-vscode.css"
+
+      mkdir -p "$config_dir"
+
+      if [ -L "$settings" ] || [ ! -e "$settings" ]; then
+        rm -f "$settings"
+        cp \${vscodeSettingsFile} "$settings"
+      fi
+
+      if [ -L "$stylesheet" ] || [ ! -e "$stylesheet" ]; then
+        rm -f "$stylesheet"
+        cp \${inputs.vscode-markdown-style}/morandi-vscode.css "$stylesheet"
+      fi
+
+      chmod u+rw "$settings" "$stylesheet"
+    '';
+
   programs.vscode = {
     enable = true;
     package = pkgs.vscode;
@@ -39,31 +90,6 @@ in
         # Markdown PDF export
         markdownPdfPlus
       ];
-
-      userSettings = {
-        # Editor
-        "editor.fontSize" = 14;
-        "editor.formatOnSave" = true;
-        "editor.minimap.enabled" = false;
-
-        # Files
-        "files.autoSave" = "afterDelay";
-        "files.autoSaveDelay" = 1000;
-
-        # Terminal
-        "terminal.integrated.defaultProfile.linux" = "bash";
-
-        # Markdown theme
-        "markdown.styles" = [
-          "file://${morandiCss}"
-        ];
-
-        # Markdown PDF Plus
-        "markdown-pdf-plus.CSSPath" = morandiCss;
-        "markdown-pdf-plus.pageSize" = "a4";
-        "markdown-pdf-plus.usePageStyleFromCSS" = true;
-        "markdown-pdf-plus.executablePath" = lib.getExe pkgs.chromium;
-      };
 
       keybindings = [ ];
     };

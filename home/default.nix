@@ -132,7 +132,7 @@ lines = ensure_settings(
     "astro",
     {
         "flag_use_de440": "true",
-        "de440_path": "\${stellariumDE440}",
+        "de440_path": "${stellariumDE440}",
     },
 )
 

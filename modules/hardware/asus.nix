@@ -38,7 +38,7 @@ in
 
       serviceConfig = {
         Type = "oneshot";
-        ExecStart = "\${config.services.asusd.package}/bin/asusctl battery limit 80";
+        ExecStart = "${config.services.asusd.package}/bin/asusctl battery limit 80";
       };
     };
 

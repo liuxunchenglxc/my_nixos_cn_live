@@ -228,7 +228,7 @@ home/niri/config.kdl           Niri 键位与启动项
 | 硬件诊断工具 | ✓ | ✓ |
 | PipeWire 音频 | ✓ | ✓ |
 | NetworkManager / Bluetooth | ✓ | ✓ |
-| Clash Verge Rev | ✓ | ✓ |
+| Clash Mi | ✓ | ✓ |
 | ASUS 硬件控制 | — | ✓ |
 | ROG Control Center | — | ✓ |
 | NVIDIA 驱动 | — | ✓ |

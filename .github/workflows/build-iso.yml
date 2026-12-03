@@ -39,7 +39,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m py_compile scripts/*.py
+          python3 - <<'PY'
+          from pathlib import Path
+
+          for path in sorted(Path("scripts").glob("*.py")):
+              compile(path.read_text(encoding="utf-8"), str(path), "exec")
+              print(f"Python syntax OK: {path}")
+          PY
           bash -n scripts/*.sh
 
       - name: Install Nix

@@ -53,9 +53,7 @@
 - GitHub Release 只发布本次构建使用的 `flake.lock` 和匹配的源码归档，不发布 ISO。
 - 如果存在同名版本分支，Tag 构建使用该分支的 `flake.lock`；如果不存在，则从当前输入生成锁文件，并在发布流程中创建对应版本分支。
 
-#### 跳过规则
-
-当前 workflow **没有实现 `[iso skip]` 标记**，因此该字样不会改变构建行为。`[ci skip]` / `[skip ci]` 属于 GitHub Actions 识别的整条工作流跳过标记，不是“保留验证、只跳过 ISO 构建”的开关。
+#### 版本锁定策略
 
 本仓库不在 `main` 分支保存 `flake.lock`。`main` 是个人最新构建分支：每次 CI 或本地构建都会从当前 `flake.nix` 重新解析上游输入，生成仅供本次构建使用的 `flake.lock`。该文件被 Git 忽略，不会进入 `main` 的提交历史。
 

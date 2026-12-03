@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import pwd
+import stat
 import tempfile
 import time
 from pathlib import Path
@@ -80,7 +81,14 @@ def atomic_write(path: Path, content: bytes, mode: int, uid: int, gid: int) -> N
             stream.write(content)
             stream.flush()
             os.fsync(stream.fileno())
-            os.fchown(stream.fileno(), uid, gid)
+            file_stat = os.fstat(stream.fileno())
+            if file_stat.st_uid != uid or file_stat.st_gid != gid:
+                if os.geteuid() != 0:
+                    raise PermissionError(
+                        f"Temporary file ownership mismatch for {path}: "
+                        f"{file_stat.st_uid}:{file_stat.st_gid}, expected {uid}:{gid}."
+                    )
+                os.fchown(stream.fileno(), uid, gid)
             os.fchmod(stream.fileno(), mode)
         os.replace(temp_name, path)
     except Exception:
@@ -92,8 +100,18 @@ def atomic_write(path: Path, content: bytes, mode: int, uid: int, gid: int) -> N
 
 
 def ensure_owned_directory(path: Path, uid: int, gid: int, mode: int = 0o755) -> None:
+    # This function runs after the service has dropped root. Reject symlinks
+    # and unexpected ownership instead of following paths or changing owners.
+    if path.is_symlink():
+        raise PermissionError(f"Refusing symlinked qBittorrent directory: {path}")
     path.mkdir(parents=True, exist_ok=True)
-    os.chown(path, uid, gid)
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode):
+        raise NotADirectoryError(f"Not a directory: {path}")
+    if info.st_uid != uid or info.st_gid != gid:
+        raise PermissionError(
+            f"Unexpected ownership for {path}: {info.st_uid}:{info.st_gid}, expected {uid}:{gid}."
+        )
     os.chmod(path, mode)
 
 

@@ -47,7 +47,7 @@ let
     # Keep the Python console-script wrapper and add GTK's runtime environment.
     dontWrapGApps = true;
     preFixup = ''
-      makeWrapperArgs+=("${gappsWrapperArgs[@]}")
+      makeWrapperArgs+=("''${gappsWrapperArgs[@]}")
     '';
 
     postInstall = ''

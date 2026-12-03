@@ -55,7 +55,7 @@ let
     # Convert a store symlink or a non-writable leftover into a regular
     # user-owned file so Stellarium can save the selected location.
     if [ -L "$cfg" ] || { [ -e "$cfg" ] && [ ! -w "$cfg" ]; }; then
-      tmp="$cfg.migrate.$"
+      tmp="$(mktemp "$HOME/.stellarium/config.ini.migrate.XXXXXX")"
       if [ -r "$cfg" ]; then
         cp -L "$cfg" "$tmp"
       else

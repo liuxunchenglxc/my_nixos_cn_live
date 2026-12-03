@@ -35,7 +35,7 @@ permissions:
 
 jobs:
   build:
-    name: Build ${{ inputs.variant || 'rog' }} ISO
+    name: Validate and optionally build ${{ inputs.variant || 'rog' }} ISO
     runs-on: ubuntu-latest
     timeout-minutes: 360
     outputs:

@@ -19,7 +19,6 @@
       {
         matches = [
           { "node.name" = "~alsa_output.*"; }
-          { "node.name" = "~alsa_input.*"; }
         ];
         actions.update-props = {
           "session.suspend-timeout-seconds" = 0;

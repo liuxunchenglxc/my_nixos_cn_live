@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, inputs, ... }:
 
 let
   # JPL DE440 planetary ephemeris
@@ -22,6 +22,52 @@ let
       ln -s ${de440} \
         "$out/share/stellarium/ephem/linux_p1550p2650.440"
     '';
+  };
+
+  # Niri-native monitor configuration GUI (GTK4/libadwaita).
+  # Unlike wdisplays, this application uses Niri's own IPC and writes changes
+  # only after the preview countdown is confirmed.
+  niriDisplaySettings = pkgs.python3Packages.buildPythonApplication {
+    pname = "niri-display-settings";
+    version = "0.1.0";
+    pyproject = true;
+    src = inputs.niri-display-settings;
+
+    build-system = [ pkgs.python3Packages.setuptools ];
+    nativeBuildInputs = with pkgs; [
+      gobject-introspection
+      wrapGAppsHook4
+    ];
+    buildInputs = with pkgs; [
+      gtk4
+      libadwaita
+    ];
+    dependencies = [ pkgs.python3Packages.pygobject3 ];
+
+    # Keep the Python console-script wrapper and add GTK's runtime environment.
+    dontWrapGApps = true;
+    preFixup = ''
+      makeWrapperArgs+=("''${gappsWrapperArgs[@]}")
+    '';
+
+    postInstall = ''
+      install -Dm644 ${inputs.niri-display-settings}/io.github.shorin_kiwata.NiriDisplaySettings.desktop \
+        "$out/share/applications/io.github.shorin_kiwata.NiriDisplaySettings.desktop"
+      install -Dm644 ${inputs.niri-display-settings}/icons/niri-display-settings.png \
+        "$out/share/icons/hicolor/512x512/apps/niri-display-settings.png"
+      install -Dm644 ${inputs.niri-display-settings}/LICENSE \
+        "$out/share/licenses/niri-display-settings/LICENSE"
+    '';
+
+    pythonImportsCheck = [ "niri_display_settings" ];
+
+    meta = with pkgs.lib; {
+      description = "Niri-native display settings with safe preview and rollback";
+      homepage = "https://github.com/SHORiN-KiWATA/niri-display-settings";
+      license = licenses.mit;
+      platforms = platforms.linux;
+      mainProgram = "niri-display-settings";
+    };
   };
 
   # WeChat: use a version-pinned community archive
@@ -92,7 +138,7 @@ in
       ];
     })
     imv
-    wdisplays
+    niriDisplaySettings
     gnome-calculator
     kdePackages.kpat
     qbittorrent-enhanced

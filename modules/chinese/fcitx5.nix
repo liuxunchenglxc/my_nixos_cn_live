@@ -36,6 +36,8 @@ let
 
     cp -r ${inputs.fcitx5-theme-mint}/mint-* \
       "$out/share/fcitx5/themes/"
+    install -Dm644 ${inputs.fcitx5-theme-mint}/LICENSE \
+      "$out/share/licenses/fcitx5-theme-mint/LICENSE"
   '';
 in
 {

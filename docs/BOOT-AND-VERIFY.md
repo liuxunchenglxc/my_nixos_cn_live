@@ -5,10 +5,10 @@
 1. 使用 UEFI 从 U 盘启动；镜像支持 EFI 和 USB boot。
 2. Live 系统默认由 greetd 自动进入 `nixos` 用户的 Niri 会话。官方安装介质配置还会给 `root` 设置空初始密码；该镜像关闭 SSH，只应作为临时本地 Live 环境使用。
 3. Noctalia 应显示面板；`Mod+Space` 打开 Launcher，`Mod+S` 打开 Control Center。
-4. Fcitx5 应在会话启动后运行，默认 Rime 输入法为雾凇全拼；按 `Mod+Shift+Space` 切换输入法开关，按 F4 或 Ctrl+` 打开 Rime 方案菜单，可切换小鹤双拼。
+4. Fcitx5 应在会话启动后运行，默认 Rime 输入法为薄荷拼音全拼（`rime_mint`）；按 `Mod+Shift+Space` 切换输入法开关，按 F4 或 Ctrl+` 打开 Rime 方案菜单，可切换小鹤双拼。
 5. 按 `Mod+Shift+D` 打开 Niri Display Settings，核对分辨率、刷新率和缩放。先预览设置，确认倒计时无误后保存；应用会备份并校验 Niri 配置。
 6. `Mod+Shift+C` 打开 GNOME Calculator。MPV 右键菜单应显示中文并在窗口/全屏模式保持固定字号，选择“退出”应结束 MPV 进程；之后应能正常再次启动 MPV。
-7. 通过 NetworkManager 连接网络；需要代理时手动打开 Clash Verge Rev 并导入个人配置。
+7. 通过 NetworkManager 连接网络；需要代理时手动打开 Clash Mi 并导入个人配置。
 
 ## 首轮功能核查
 

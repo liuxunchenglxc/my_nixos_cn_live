@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import pwd
+import stat
 import tempfile
 import time
 from pathlib import Path
@@ -80,7 +81,14 @@ def atomic_write(path: Path, content: bytes, mode: int, uid: int, gid: int) -> N
             stream.write(content)
             stream.flush()
             os.fsync(stream.fileno())
-            os.fchown(stream.fileno(), uid, gid)
+            file_stat = os.fstat(stream.fileno())
+            if file_stat.st_uid != uid or file_stat.st_gid != gid:
+                if os.geteuid() != 0:
+                    raise PermissionError(
+                        f"Temporary file ownership mismatch for {path}: "
+                        f"{file_stat.st_uid}:{file_stat.st_gid}, expected {uid}:{gid}."
+                    )
+                os.fchown(stream.fileno(), uid, gid)
             os.fchmod(stream.fileno(), mode)
         os.replace(temp_name, path)
     except Exception:
@@ -91,9 +99,19 @@ def atomic_write(path: Path, content: bytes, mode: int, uid: int, gid: int) -> N
         raise
 
 
-def ensure_owned_directory(path: Path, uid: int, gid: int, mode: int = 0o755) -> None:
+def ensure_owned_directory(path: Path, uid: int, gid: int, mode: int = 0o700) -> None:
+    # This function runs after the service has dropped root. Reject symlinks
+    # and unexpected ownership instead of following paths or changing owners.
+    if path.is_symlink():
+        raise PermissionError(f"Refusing symlinked qBittorrent directory: {path}")
     path.mkdir(parents=True, exist_ok=True)
-    os.chown(path, uid, gid)
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode):
+        raise NotADirectoryError(f"Not a directory: {path}")
+    if info.st_uid != uid or info.st_gid != gid:
+        raise PermissionError(
+            f"Unexpected ownership for {path}: {info.st_uid}:{info.st_gid}, expected {uid}:{gid}."
+        )
     os.chmod(path, mode)
 
 
@@ -177,7 +195,20 @@ def set_qbittorrent_search_enabled(uid: int, gid: int) -> None:
         output.extend(["[Preferences]", r"Search\SearchEnabled=true"])
 
     content = ("\n".join(output).rstrip() + "\n").encode("utf-8")
-    atomic_write(QBT_CONFIG_FILE, content, 0o644, uid, gid)
+    atomic_write(QBT_CONFIG_FILE, content, 0o600, uid, gid)
+
+
+def drop_privileges(user_name: str) -> None:
+    """Drop root after reading Jackett's protected API key and before user-file writes."""
+    user = pwd.getpwnam(user_name)
+    if os.geteuid() == 0:
+        os.initgroups(user.pw_name, user.pw_gid)
+        os.setgid(user.pw_gid)
+        os.setuid(user.pw_uid)
+    elif os.geteuid() != user.pw_uid:
+        raise PermissionError(
+            f"Bootstrap must run as root or as {user_name}; current uid={os.geteuid()}."
+        )
 
 
 def install_qbittorrent_plugin(api_key: str) -> None:
@@ -206,6 +237,16 @@ def install_qbittorrent_plugin(api_key: str) -> None:
     else:
         print("qBittorrent: jackett.py is current.")
 
+    # The upstream search-plugins repository is GPL-2.0; ship its notice
+    # alongside the copied engine rather than relying only on the store source.
+    plugin_license_source = JACKETT_PLUGIN_SOURCE.parents[2] / "LICENSE"
+    if not plugin_license_source.is_file():
+        raise RuntimeError(f"Missing upstream search-plugin license: {plugin_license_source}")
+    license_target = QBT_ENGINE_DIR / "LICENSE"
+    license_bytes = plugin_license_source.read_bytes()
+    if not license_target.exists() or license_target.read_bytes() != license_bytes:
+        atomic_write(license_target, license_bytes, 0o644, uid, gid)
+
     plugin_config = {
         "api_key": api_key,
         "url": JACKETT_URL,
@@ -232,6 +273,10 @@ def main() -> None:
     if not isinstance(api_key, str) or not api_key:
         raise RuntimeError("Jackett ServerConfig.json has no non-empty APIKey.")
 
+    # Jackett's ServerConfig.json is root/service-private. Configure the
+    # server first, then drop privileges before touching the interactive user's
+    # XDG and qBittorrent files.
+    drop_privileges(QBT_USER)
     install_qbittorrent_plugin(api_key)
     print("Download stack bootstrap completed.")
 

@@ -1,10 +1,9 @@
 # NixOS module: install Alibaba PuHuiTi 3.0 (version 3.01) system-wide.
-# Requires this flake input:
+# The font files and license notice are stored in the upstream repository's
+# fonts/ directory. The repository name is unrelated to the font's identity;
+# this is the pinned source containing the verified Alibaba PuHuiTi binaries.
 #
-#   alibaba-puhuiti-source = {
-#     url = "github:flyanx/html-poster-to-psd";
-#     flake = false;
-#   };
+# Requires the alibaba-puhuiti-source flake input declared in flake.nix.
 #
 # The source repository records SHA256 checksums and an unmodified copy of
 # Alibaba's legal statement under fonts/. This module copies three useful

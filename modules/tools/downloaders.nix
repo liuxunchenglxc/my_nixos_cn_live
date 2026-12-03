@@ -84,6 +84,8 @@ in
     environment.JACKETT_DATA_DIR = jackettCfg.dataDir;
     serviceConfig = {
       Type = "oneshot";
+      User = jackettCfg.user;
+      Group = jackettCfg.group;
       ExecStart = "${pkgs.python3}/bin/python3 ${../../scripts/jackett-enable-public-indexers.py}";
       TimeoutStartSec = "2h";
     };

@@ -25,12 +25,28 @@ jobs:
     name: Build ${{ inputs.variant || 'rog' }} ISO
     runs-on: ubuntu-latest
     timeout-minutes: 360
+    outputs:
+      iso_name: ${{ steps.package.outputs.iso_name }}
+      metadata_name: ${{ steps.package.outputs.metadata_name }}
     permissions:
-      contents: write
+      contents: read
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Validate repository scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          for path in sorted(Path("scripts").glob("*.py")):
+              compile(path.read_text(encoding="utf-8"), str(path), "exec")
+              print(f"Python syntax OK: {path}")
+          PY
+          bash -n scripts/*.sh
 
       - name: Install Nix
         uses: cachix/install-nix-action@v31
@@ -46,13 +62,20 @@ jobs:
             max-jobs = auto
             cores = 0
 
-      - name: Show build environment and create/update lock file
+      - name: Verify pinned Flake lock
         shell: bash
         run: |
           set -euo pipefail
+          test -s flake.lock
           nix --version
+          cp flake.lock "$RUNNER_TEMP/flake.lock.before"
           nix flake lock
-          echo "Flake lock generated/updated."
+          if ! cmp -s "$RUNNER_TEMP/flake.lock.before" flake.lock; then
+            echo "flake.lock changed during lock verification; update and review it in a dedicated commit." >&2
+            diff -u "$RUNNER_TEMP/flake.lock.before" flake.lock || true
+            exit 1
+          fi
+          echo "All Flake inputs match the committed lock file."
 
       - name: Select image variant
         id: variant
@@ -77,9 +100,10 @@ jobs:
           echo "target=$target" >> "$GITHUB_OUTPUT"
           echo "config=$config" >> "$GITHUB_OUTPUT"
 
-      - name: Evaluate NixOS configuration
+      - name: Evaluate both NixOS variants
         run: |
-          nix eval --raw ".#nixosConfigurations.${{ steps.variant.outputs.config }}.config.system.build.isoImage.drvPath"
+          nix eval --raw ".#nixosConfigurations.cnLive.config.system.build.isoImage.drvPath"
+          nix eval --raw ".#nixosConfigurations.cnLiveRog.config.system.build.isoImage.drvPath"
 
       - name: Validate Niri configuration
         run: nix build .#checks.x86_64-linux.niri-config -L
@@ -152,11 +176,18 @@ jobs:
           echo "metadata_name=$metadata_name" >> "$GITHUB_OUTPUT"
           du -h "$iso_path" "dist/$metadata_name"
 
+          if ! cmp -s "$RUNNER_TEMP/flake.lock.before" flake.lock; then
+            echo "The build modified flake.lock; refusing to publish a non-reproducible artifact." >&2
+            diff -u "$RUNNER_TEMP/flake.lock.before" flake.lock || true
+            exit 1
+          fi
+
       # upload-artifact's archive:false stores a single file as-is. The ISO is
       # already internally compressed (SquashFS); do not wrap it in another ZIP.
       - name: Upload raw ISO as a standalone artifact
         uses: actions/upload-artifact@v7.0.2
         with:
+          name: ${{ steps.package.outputs.iso_name }}
           path: ${{ steps.package.outputs.iso_path }}
           archive: false
           if-no-files-found: error
@@ -167,6 +198,7 @@ jobs:
       - name: Upload metadata ZIP as a separate artifact
         uses: actions/upload-artifact@v7.0.2
         with:
+          name: ${{ steps.package.outputs.metadata_name }}
           path: ${{ steps.package.outputs.metadata_path }}
           archive: false
           if-no-files-found: error
@@ -181,21 +213,56 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-      - name: Publish GitHub Release for version tags
-        if: startsWith(github.ref, 'refs/tags/v')
+  # Only this tag-only job has write permission. The build job executes
+  # repository-controlled Nix and shell code and therefore stays read-only.
+  publish-release:
+    name: Publish tagged ISO release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+
+    steps:
+      - name: Download raw ISO artifact
         env:
           GH_TOKEN: ${{ github.token }}
-          ISO_PATH: ${{ steps.package.outputs.iso_path }}
-          METADATA_PATH: ${{ steps.package.outputs.metadata_path }}
+          ISO_NAME: ${{ needs.build.outputs.iso_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/iso
+          gh run download "$GITHUB_RUN_ID" --name "$ISO_NAME" --dir dist/iso
+          test -s "dist/iso/$ISO_NAME"
+
+      - name: Download metadata ZIP artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          METADATA_NAME: ${{ needs.build.outputs.metadata_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/metadata
+          gh run download "$GITHUB_RUN_ID" --name "$METADATA_NAME" --dir dist/metadata
+          test -s "dist/metadata/$METADATA_NAME"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISO_NAME: ${{ needs.build.outputs.iso_name }}
+          METADATA_NAME: ${{ needs.build.outputs.metadata_name }}
         shell: bash
         run: |
           set -euo pipefail
-          iso_size=$(stat -c '%s' "$ISO_PATH")
-          release_assets=("$METADATA_PATH")
-          # GitHub Release assets have a per-file size ceiling. Keep the ISO in
-          # Actions Artifacts regardless; upload it to Releases when supported.
+          iso_path="dist/iso/$ISO_NAME"
+          metadata_path="dist/metadata/$METADATA_NAME"
+          iso_size="$(stat -c '%s' "$iso_path")"
+          release_assets=("$metadata_path")
+
+          # GitHub Release assets have a per-file size ceiling. Keep the ISO
+          # in Actions Artifacts regardless; upload it to Releases when small.
           if (( iso_size <= 1900000000 )); then
-            release_assets+=("$ISO_PATH")
+            release_assets+=("$iso_path")
           else
             echo "ISO is larger than 1.9 GB; publishing metadata only. The raw ISO remains in Actions Artifacts."
           fi
@@ -203,7 +270,7 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${release_assets[@]}" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "${release_assets[@]}" \
-              --title "NixOS CN Live $GITHUB_REF_NAME" \
+            gh release create "$GITHUB_REF_NAME" "${release_assets[@]}" \\
+              --title "NixOS CN Live $GITHUB_REF_NAME" \\
               --notes "Automated NixOS CN Live build. The ISO is published as a standalone asset; metadata and SHA256 are in the metadata ZIP."
           fi

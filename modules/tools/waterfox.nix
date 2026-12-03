@@ -82,6 +82,7 @@ let
       wrapGAppsHook3
       makeWrapper
       copyDesktopItems
+      file
     ];
 
     buildInputs = with pkgs; [
@@ -104,12 +105,16 @@ let
 
       INTERPRETER="$(cat "$NIX_CC/nix-support/dynamic-linker")"
 
-      for bin in waterfox waterfox-bin glxtest vaapitest; do
-        if [ -f "$out/lib/waterfox/$bin" ]; then
-          patchelf --set-interpreter "$INTERPRETER" \
-            "$out/lib/waterfox/$bin"
+      # Patch every executable ELF in the upstream tree, not just a
+      # hand-maintained list of launchers. Only ELF files with PT_INTERP need
+      # an interpreter rewrite; shell launchers and shared libraries are left
+      # untouched.
+      while IFS= read -r -d "" binary; do
+        if [[ "$(file -b "$binary")" == ELF* ]] \
+          && patchelf --print-interpreter "$binary" >/dev/null 2>&1; then
+          patchelf --set-interpreter "$INTERPRETER" "$binary"
         fi
-      done
+      done < <(find "$out/lib/waterfox" -type f -perm /111 -print0)
 
       makeWrapper \
         "$out/lib/waterfox/waterfox" \

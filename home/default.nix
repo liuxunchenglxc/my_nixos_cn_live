@@ -236,6 +236,11 @@ in
     $DRY_RUN_CMD ${texstudioConfigInit}
   '';
 
+  # Use the same pinned Cachix package as the system profile. Without this,
+  # the Home Manager module can silently select pkgs.noctalia from the root
+  # nixpkgs input and install a second, different build into the user profile.
+  programs.noctalia.package =
+    inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default;
   programs.noctalia.enable = true;
   programs.noctalia.settings.theme = {
     mode = "dark";
@@ -283,17 +288,30 @@ in
   home.activation.installFcitx5Profile = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     profile="$HOME/.config/fcitx5/profile"
     if [ -L "$profile" ]; then
-      $DRY_RUN_CMD rm -f "$profile"
+      # Migrate a readable legacy symlink to a regular writable file instead
+      # of discarding a profile that may contain user-selected input methods.
+      if [ -r "$profile" ]; then
+        tmp="$profile.migrate.$BASHPID"
+        $DRY_RUN_CMD cp -L "$profile" "$tmp"
+        $DRY_RUN_CMD rm -f "$profile"
+        $DRY_RUN_CMD mv "$tmp" "$profile"
+      else
+        $DRY_RUN_CMD rm -f "$profile"
+      fi
     fi
     if [ ! -e "$profile" ]; then
       $DRY_RUN_CMD mkdir -p "$(dirname "$profile")"
       $DRY_RUN_CMD cp ${fcitx5Profile} "$profile"
       $DRY_RUN_CMD chmod 0644 "$profile"
     fi
+    if [ -e "$profile" ] && [ ! -L "$profile" ]; then
+      $DRY_RUN_CMD chmod u+rw "$profile"
+    fi
   '';
 
-  # Rime Ice full Pinyin is the default schema; Xiaohe double Pinyin remains
-  # available as an alternative. Learned data stays in the writable home.
+  # Oh My Rime's rime_mint full-Pinyin schema is the default; Xiaohe
+  # double Pinyin remains available as an alternative. Learned data stays in
+  # the writable home.
   # home.file.".local/share/fcitx5/rime/default.custom.yaml".text = ''
   # patch:
   #   schema_list:
@@ -316,39 +334,10 @@ in
     fi
   '';
 
-  # mpv's built-in select.lua reads menu.conf from the user's mpv config dir.
-  # The tab characters below are intentional field separators.
-  xdg.configFile."mpv/menu.conf".text = ''
-    播放 / 暂停	cycle pause
-    停止播放	stop
-    前进 5 秒	seek 5
-    后退 5 秒	seek -5
-    切换全屏	cycle fullscreen
-
-    播放列表	$playlist
-    视频轨道	$video-tracks
-    音频轨道	$audio-tracks
-    字幕轨道	$sub-tracks
-    章节	$chapters
-
-    截图	screenshot video
-    退出播放器	quit 0
-  '';
-
-  xdg.configFile."mpv/script-opts/context_menu.conf".text = ''
-    font_size=26
-    gap=0.25
-    padding_x=22
-    padding_y=12
-    scale_with_window=no
-    corner_radius=8
-  '';
-
-  xdg.configFile."mpv/mpv.conf".text = ''
-    osd-font="Noto Sans CJK SC"
-    idle=no
-    keep-open=no
-  '';
+  # Keep the tracked files under home/mpv as the single source of truth.
+  xdg.configFile."mpv/menu.conf".source = ./mpv/menu.conf;
+  xdg.configFile."mpv/script-opts/context_menu.conf".source = ./mpv/context_menu.conf;
+  xdg.configFile."mpv/mpv.conf".source = ./mpv/mpv.conf;
 
   home.packages = with pkgs; [
     eza

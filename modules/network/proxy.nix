@@ -10,7 +10,7 @@ let
     src = pkgs.fetchurl {
       url = "https://github.com/KaringX/clashmi/releases/download/v${clashMiVersion}/clashmi_${clashMiVersion}_linux_amd64.AppImage";
 
-      # Replace this with the actual hash obtained using nix store prefetch-file.
+      # Verified SRI hash for the pinned upstream AppImage release.
       hash = "sha256-itBaMhav6cEnxiAeavDd1GOEwgCPS2g/1ArcGuWiUuM=";
     };
 

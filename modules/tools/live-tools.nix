@@ -1,4 +1,4 @@
-{ pkgs, inputs, ... }:
+{ pkgs, ... }:
 
 let
   # JPL DE440 planetary ephemeris
@@ -8,66 +8,88 @@ let
     hash = "sha256-KZFVdtCmVVdmuZSFrDBW7kFeht9PzigmEcMa+zKa0GI=";
   };
 
-  # Extend Stellarium with DE440 without rebuilding Stellarium
+
+  # Reassert Stellarium's DE440 settings immediately before every launch.
+  stellariumConfigInit = pkgs.writeShellScript "stellarium-config-init" ''
+    cfg="$HOME/.stellarium/config.ini"
+    mkdir -p "$HOME/.stellarium"
+    if [ -L "$cfg" ] || { [ -e "$cfg" ] && [ ! -w "$cfg" ]; }; then
+      tmp="$(mktemp "$HOME/.stellarium/config.ini.migrate.XXXXXX")"
+      if [ -r "$cfg" ]; then cp -L "$cfg" "$tmp"; else : > "$tmp"; fi
+      rm -f "$cfg"
+      mv "$tmp" "$cfg"
+    fi
+    touch "$cfg"
+    chmod u+rw "$cfg"
+    ${pkgs.python3}/bin/python3 - "$cfg" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+
+def ensure_settings(lines, section_name, settings):
+    result, active, found, written = [], False, False, set()
+    def append_missing():
+        for key, value in settings.items():
+            if key not in written:
+                result.append(f"{key}={value}")
+                written.add(key)
+    for line in lines:
+        section = re.match(r"^\s*\[([^\]]+)\]\s*$", line)
+        if section:
+            if active:
+                append_missing()
+            active = section.group(1).strip().lower() == section_name.lower()
+            found |= active
+            result.append(line)
+            continue
+        if active:
+            match = re.match(r"^\s*([a-zA-Z0-9_]+)\s*=", line)
+            if match:
+                key = match.group(1).lower()
+                if key in settings:
+                    if key not in written:
+                        result.append(f"{key}={settings[key]}")
+                        written.add(key)
+                    continue
+        result.append(line)
+    if active:
+        append_missing()
+    if not found:
+        if result and result[-1].strip():
+            result.append("")
+        result.append(f"[{section_name}]")
+        append_missing()
+    return result
+
+lines = ensure_settings(lines, "astro", {
+    "flag_use_de440": "true",
+    "de440_path": "${de440}",
+})
+lines = ensure_settings(lines, "localization", {
+    "app_locale": "zh_CN",
+    "sky_locale": "zh_CN",
+})
+path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+path.chmod(0o644)
+PY
+  '';
+
+  # Bundle DE440 and configure the active user's Stellarium profile.
   stellariumWithDE440 = pkgs.symlinkJoin {
     name = "stellarium-with-de440";
 
-    paths = [
-      pkgs.stellarium
-    ];
-
+    paths = [ pkgs.stellarium ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
     postBuild = ''
       mkdir -p "$out/share/stellarium/ephem"
-
-      ln -s ${de440} \
-        "$out/share/stellarium/ephem/linux_p1550p2650.440"
+      ln -s ${de440} "$out/share/stellarium/ephem/linux_p1550p2650.440"
+      rm -f "$out/bin/stellarium"
+      makeWrapper ${pkgs.stellarium}/bin/stellarium "$out/bin/stellarium" \
+        --run ${stellariumConfigInit}
     '';
-  };
-
-  # Niri-native monitor configuration GUI (GTK4/libadwaita).
-  # Unlike wdisplays, this application uses Niri's own IPC and writes changes
-  # only after the preview countdown is confirmed.
-  niriDisplaySettings = pkgs.python3Packages.buildPythonApplication {
-    pname = "niri-display-settings";
-    version = "0.1.0";
-    pyproject = true;
-    src = inputs.niri-display-settings;
-
-    build-system = [ pkgs.python3Packages.setuptools ];
-    nativeBuildInputs = with pkgs; [
-      gobject-introspection
-      wrapGAppsHook4
-    ];
-    buildInputs = with pkgs; [
-      gtk4
-      libadwaita
-    ];
-    dependencies = [ pkgs.python3Packages.pygobject3 ];
-
-    # Keep the Python console-script wrapper and add GTK's runtime environment.
-    dontWrapGApps = true;
-    preFixup = ''
-      makeWrapperArgs+=("''${gappsWrapperArgs[@]}")
-    '';
-
-    postInstall = ''
-      install -Dm644 ${inputs.niri-display-settings}/io.github.shorin_kiwata.NiriDisplaySettings.desktop \
-        "$out/share/applications/io.github.shorin_kiwata.NiriDisplaySettings.desktop"
-      install -Dm644 ${inputs.niri-display-settings}/icons/niri-display-settings.png \
-        "$out/share/icons/hicolor/512x512/apps/niri-display-settings.png"
-      install -Dm644 ${inputs.niri-display-settings}/LICENSE \
-        "$out/share/licenses/niri-display-settings/LICENSE"
-    '';
-
-    pythonImportsCheck = [ "niri_display_settings" ];
-
-    meta = with pkgs.lib; {
-      description = "Niri-native display settings with safe preview and rollback";
-      homepage = "https://github.com/SHORiN-KiWATA/niri-display-settings";
-      license = licenses.mit;
-      platforms = platforms.linux;
-      mainProgram = "niri-display-settings";
-    };
   };
 
   # WeChat: use a version-pinned community archive
@@ -106,8 +128,11 @@ let
     postBuild = ''
       rm -f "$out/bin/wemeet"
       makeWrapper ${pkgs.wemeet}/bin/wemeet "$out/bin/wemeet" \
+        --set QT_QPA_PLATFORM xcb \
+        --set WEMEET_XWAYLAND 1 \
         --set __EGL_VENDOR_LIBRARY_FILENAMES \
-          "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json"
+          "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json" \
+        --set __GLX_VENDOR_LIBRARY_NAME mesa
     '';
   };
 
@@ -138,7 +163,7 @@ in
       ];
     })
     imv
-    niriDisplaySettings
+    wdisplays
     gnome-calculator
     kdePackages.kpat
     qbittorrent-enhanced

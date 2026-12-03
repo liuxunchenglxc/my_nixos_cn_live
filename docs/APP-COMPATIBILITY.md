@@ -22,24 +22,24 @@ WirePlumber 对 ALSA 输入和输出节点设置 session.suspend-timeout-seconds
 
 ## 腾讯会议、Wayland 与摄像头
 
-Nixpkgs 的 WeMeet 包已经包含 Wayland 屏幕共享 Hook 和摄像头 EGL 兼容层。本项目的默认启动器显式选择 Mesa EGL vendor，同时保留原有 Hook。Niri 使用 GNOME 与 GTK Desktop Portal，并通过 PipeWire 提供屏幕共享；不要额外并行启动 wlroots Portal 实现来替换 Niri 的 GNOME 截屏路径。
+Nixpkgs 的 WeMeet 包已经包含 Wayland 屏幕共享 Hook 和摄像头 EGL 兼容库。本项目启动器保留该包原有的摄像头/屏幕共享预加载逻辑，同时强制 Qt 使用 XCB/XWayland，并显式选择 Mesa EGL 与 GLX vendor，以避开部分混合显卡环境中的 NVIDIA EGL/GLX 路径冲突。Niri 使用 GNOME 与 GTK Desktop Portal，并通过 PipeWire 提供屏幕共享；不要额外并行启动 wlroots Portal 实现来替换 Niri 的 GNOME 截屏路径。该环境变量组合仍需要在具体笔记本上分别验证本地摄像头预览、远端摄像头采集和屏幕共享。
 
 摄像头能否工作仍取决于内核是否识别摄像头、设备节点权限和具体硬件。可在 Live 会话中用 v4l2-ctl --list-devices 或 ls -l /dev/video* 检查。GitHub Passkey/WebAuthn 登录本身不会调用普通笔记本摄像头：安全密钥、TPM/平台验证器和手机扫码属于不同认证路径；出现跨设备 QR 码时应由手机扫描。
 
 ## Stellarium 与 DE440
 
-Stellarium Linux 用户配置位于 ~/.stellarium/config.ini。初始化脚本将该文件转换为用户可写文件，并显式写入 DE440 文件绝对路径及 flag_use_de440=true；不会覆盖 [init_location] 中用户自己保存的地点。
+Stellarium Linux 用户配置位于 ~/.stellarium/config.ini。现在由 Stellarium 启动包装器在每次启动前检查并修复该文件的可写性，再显式写入 DE440 文件绝对路径、flag_use_de440=true 和中文区域设置；其他配置（包括 [init_location] 中用户自己保存的地点）保持原样。
 
 地点需要在 Stellarium 的 Location 窗口中设置，并使用 “Set as default” 保存；若启用自动 IP 定位，无法定位时会回退到巴黎。Live ISO 的用户家目录属于临时会话数据，真正重启 Live 系统后不会保留地点、应用偏好或其他用户文件。要跨系统重启保留这些数据，需要使用带持久化层的 Live 介质或将系统安装到有持久化家目录的磁盘。
 
 ## qBittorrent、Jackett 与 FlareSolverr
 
-启动后自动配置流程会：
+启动后由两个彼此独立的初始化任务配置下载栈：
 
-1. 从 Jackett 的 ServerConfig.json 读取 API key。
-2. 在每个 /api/v2.0 请求中携带 apikey，将 FlareSolverr URL 设为 http://127.0.0.1:8191。
-3. 把 qBittorrent Nova3 的 Jackett 搜索插件与 API 配置安装到用户目录，并启用搜索功能。
-4. 将 Jackett 中未配置的公共索引器按默认设置逐个启用。
+1. qBittorrent 初始化任务从 Jackett 的 ServerConfig.json 读取 API key，在每个 /api/v2.0 请求中携带 apikey；尝试把 FlareSolverr URL 设为 http://127.0.0.1:8191。
+2. 即使 FlareSolverr API 配置暂时失败，qBittorrent 初始化仍会继续，将 Nova3 的 Jackett 搜索插件、API 配置和搜索开关安装到用户目录。
+3. Jackett 公共索引器任务独立等待 Jackett 服务，以 Jackett 服务账户读取 API key，并逐个按默认设置启用尚未配置的公共索引器。
+4. 两个任务均有 systemd 定时器负责重试，不再互相阻塞。
 
 API key 只在本地服务与用户配置文件之间传递，不写入 Git 仓库。
 

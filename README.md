@@ -12,17 +12,20 @@
 
 ### 待处理
 
-* 腾讯会议笔记本摄像头无法使用，屏幕共享无法使用
-* Stellarium DE440星历表未正确激活
-* qBittorrent 未成功配置搜索插件
-* Jackett 未成功配置任何配置
-* Shift + Super + D 开启后的分辨率管理软件，应用后导致 Kernel Panic，需要替换成之前提交中的软件。这个软件虽然界面好看一些，但是不管用。
+（暂无）
 
 ### 已处理，待验证
 
+* 腾讯会议笔记本摄像头与屏幕共享：保留 Nixpkgs WeMeet 自带的摄像头兼容库和 Wayland 屏幕共享 Hook；启动器改用 XWayland/XCB，并同时选择 Mesa EGL/GLX，仍需在笔记本实机验证摄像头与共享链路。
+* Stellarium DE440：改为在每次启动 Stellarium 前写入可写的用户配置，显式启用 DE440 并设置星历文件绝对路径，保留其他用户配置；仍需确认应用实际加载 DE440。
+* qBittorrent 搜索插件：启动初始化任务将 Jackett Nova3 插件、API 配置和搜索开关写入当前用户目录；FlareSolverr 配置失败不再阻止插件安装，仍需在 qBittorrent 中验证搜索。
+* Jackett：公共索引器配置任务改为独立等待 Jackett 并以服务账户运行，不再依赖 qBittorrent 初始化；定时器会重试未配置索引器，仍需检查实际启用结果。
+* Shift + Super + D 显示器设置：恢复此前使用的 `wdisplays`，移除导致问题的 Niri Display Settings 自定义包与快捷键入口；显示器调整仍需在实机验证。
 * VSCode无法正常加载Markdown样式表（似乎是Markdown样式表有问题，Windows下也无法加载）：通过将路径改为CDN下载，Windows验证通过。
 
 ## 构建与版本锁定
+
+Pull Request 默认只运行脚本检查、两个 NixOS 变体的配置求值和 Niri 配置检查，不构建 ISO。手动运行工作流时，`build_iso` 默认为关闭；只有明确启用后才会继续构建所选 ISO。推送到 `main`、版本分支或版本 Tag 时仍按原流程构建 ISO。
 
 本仓库不在 `main` 分支保存 `flake.lock`。`main` 是个人最新构建分支：每次 CI 或本地构建都会从当前 `flake.nix` 重新解析上游输入，生成仅供本次构建使用的 `flake.lock`。该文件被 Git 忽略，不会进入 `main` 的提交历史。
 
@@ -64,7 +67,7 @@ home/niri/config.kdl           Niri 键位与启动项
 | Yazi | 终端文件管理器 |
 | Waterfox | Web 浏览器（保留自带的Firefox） |
 | GNOME Calculator | 计算器 |
-| Niri Display Settings | 基于 Niri IPC 的显示器配置工具，支持临时预览、倒计时回滚和校验后写入 |
+| wdisplays | 使用 wlr-output-management 协议调整当前会话的显示器布局 |
 
 桌面辅助组件：
 - xwayland-satellite：XWayland 应用兼容。

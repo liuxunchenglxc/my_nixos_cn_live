@@ -54,7 +54,7 @@ def jackett_json(path: str, method: str = "GET", payload=None, timeout: int = 10
         return json.loads(raw.decode("utf-8"))
 
 
-def wait_for_jackett(timeout: int = 120) -> None:
+def wait_for_jackett(timeout: int = 300) -> None:
     global API_KEY
     deadline = time.monotonic() + timeout
     last_error: Exception | None = None
@@ -266,7 +266,15 @@ def install_qbittorrent_plugin(api_key: str) -> None:
 
 def main() -> None:
     wait_for_jackett()
-    update_flaresolverr_url()
+    try:
+        update_flaresolverr_url()
+    except Exception as error:
+        # FlareSolverr integration is optional; a failed setting update must
+        # not prevent the independent qBittorrent plugin installation.
+        print(
+            "Warning: unable to configure FlareSolverr in Jackett; "
+            f"continuing with qBittorrent setup: {type(error).__name__}: {error}"
+        )
 
     server_config = json.loads(SERVER_CONFIG.read_text(encoding="utf-8"))
     api_key = server_config.get("APIKey", "")

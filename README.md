@@ -37,7 +37,7 @@ home/niri/config.kdl           Niri 键位与启动项
 | Yazi | 终端文件管理器 |
 | Waterfox | Web 浏览器（保留自带的Firefox） |
 | GNOME Calculator | 计算器 |
-| Wdisplays | 显示器配置工具 |
+| Niri Display Settings | 基于 Niri IPC 的显示器配置工具，支持临时预览、倒计时回滚和校验后写入 |
 
 桌面辅助组件：
 - xwayland-satellite：XWayland 应用兼容。

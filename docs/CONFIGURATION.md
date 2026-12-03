@@ -46,9 +46,9 @@ Noctalia 已经提供面板、通知和启动器。再启动 Waybar、Mako 或�
 | fcitx5-gtk | `modules/chinese/fcitx5.nix` | GTK/Fcitx5 集成 |
 | Fcitx5 图形配置工具 | `modules/chinese/fcitx5.nix` | 使用 NixOS Fcitx5 模块默认集成的 `fcitx5-configtool`，用于检查输入法与 Rime 配置 |
 | fcitx5-rime | `modules/chinese/fcitx5.nix` | Rime 引擎 |
-| Rime Ice | `modules/chinese/fcitx5.nix`, `home/default.nix` | 雾凇全拼为默认方案；小鹤双拼作为可切换方案 |
-| 中文维基数据包 | `modules/chinese/fcitx5.nix` | 扩展中文词条；采用 FDL 1.3+ / CC-BY-SA 4.0 授权 |
-| 萌娘百科数据包 | `modules/chinese/fcitx5.nix` | 词条数据受 CC BY-NC-SA 3.0 约束；只对 `rime-moegirl` 单包放行 Nixpkgs unfree 检查 |
+| Oh My Rime | `flake.nix`, `modules/chinese/fcitx5.nix`, `home/default.nix` | 薄荷拼音 `rime_mint` 为默认全拼方案；`double_pinyin_flypy` 等 schema 作为可选方案 |
+| Wanxiang 语法模型 | `modules/chinese/fcitx5.nix` | 通过固定版本的 `.gram` 文件扩展 Rime 语法；文件来自本人的发布仓库 |
+
 | Fcitx5 profile | `home/default.nix` | 默认输入法设为 Rime，同时保留 US 键盘 |
 | Noto CJK Sans/Serif | `modules/core/fonts.nix` | 中文界面和文档 |
 | Noto Color Emoji | `modules/core/fonts.nix` | Emoji 字形 |
@@ -66,18 +66,18 @@ Noctalia 已经提供面板、通知和启动器。再启动 Waybar、Mako 或�
 
 Rime schema 区分如下：
 
-- `rime_ice`：雾凇拼音全拼，本项目默认使用。
-- `double_pinyin_flypy`：雾凇拼音提供的小鹤双拼，可在 Fcitx5 方案切换中选择。
+- `rime_mint`：薄荷拼音全拼，当前 `oh-my-rime` 锁定版本的默认方案。
+- `double_pinyin_flypy`：薄荷方案提供的小鹤双拼，可在 Fcitx5 方案切换中选择。
 - 小鹤音形：不是小鹤双拼的别名；若需要完整形码/辅码输入，应单独集成其 schema、词库和所需脚本。本项目默认不宣称包含该方案。
 
-本项目包含 `rime-moegirl`。在当前锁定的 Nixpkgs 中，该包元数据声明 MIT（打包/转换工具）和 CC BY-NC-SA 3.0（萌娘百科词条数据），因此 Nixpkgs 将它标记为 unfree。ROG 版还需要 `nvidia-x11` 驱动包。本项目通过 `nixpkgs.config.allowUnfreePredicate` 精确放行这两个包，不全局开启 `allowUnfree`。萌娘百科词条数据仍须遵守署名、非商业和相同方式共享条件。完整说明见 `docs/THIRD-PARTY-NOTICES.md`。
+当前 `modules/core/base.nix` 设置 `nixpkgs.config.allowUnfree = true`，因此 Nixpkgs 的非自由软件检查是全局放行，而不是按包名精确筛选。ROG 版的 NVIDIA 驱动以及 WPS、微信、Steam 等软件按各自上游/软件包许可使用；真实的第三方来源清单见 `docs/THIRD-PARTY-NOTICES.md`。
 
 ## 4. 网络、音频和外设
 
 | 组件 | 配置位置 | 作用 |
 |---|---|---|
 | NetworkManager | `modules/core/base.nix` | 有线/Wi-Fi 统一网络管理 |
-| Clash Verge Rev | `modules/network/proxy.nix` | 预装代理 GUI；默认不自动启动，不启用 TUN |
+| Clash Mi | `modules/network/proxy.nix` | 使用固定版本 AppImage 包装；默认不自动启动，不启用 TUN |
 | MirrorZ/CERNET + USTC | `flake.nix`, `modules/core/base.nix` | Nix Binary Cache 加速 |
 | cache.nixos.org | 同上 | 官方缓存回退 |
 | Noctalia Cachix | 同上 | 复用 Noctalia 官方预构建包 |
@@ -96,26 +96,26 @@ Rime schema 区分如下：
 |---|---|
 | 浏览器 | Firefox |
 | 文件、压缩、媒体 | Thunar、Thunar Archive Plugin、File Roller、MPV、imv |
-| 桌面辅助 | GNOME Calculator、wdisplays（Niri 当前会话显示设置） |
+| 桌面辅助 | GNOME Calculator、Niri Display Settings（通过 Niri IPC 安全预览并写入显示配置） |
 | 分区和磁盘 | GParted、GNOME Disks、parted、gptfdisk |
 | 文件系统 | e2fsprogs、dosfstools、btrfs-progs、exfatprogs、ntfs3g |
 | 存储管理 | cryptsetup、lvm2、mdadm |
 | SSD/NVMe | smartmontools、nvme-cli |
 | 硬件识别 | pciutils、usbutils、lshw、dmidecode、lm_sensors |
-| Wayland 截图/剪贴板 | grim、slurp、wl-clipboard、cliphist；Niri 会话启动文本和图片剪贴板监听 |
+| Wayland 截图/剪贴板 | grim、slurp、wl-clipboard；剪贴板历史由 Noctalia 原生提供 |
 | 开发和诊断 | Git、Neovim、curl、wget、jq、btop、fastfetch、fzf、ripgrep、fd、bat、eza、Yazi |
 
 ## 6. ASUS / ROG 变体
 
 `iso-rog` 启用 `services.asusd.enable`、`programs.rog-control-center.enable` 和 `asusctl`，并停用 power-profiles-daemon。参考 asusctl 官方 NixOS 指南：asusd 自己管理 ACPI `platform_profile` 和 CPU EPP，不应让另一个电源配置 daemon 同时写入。
 
-ROG 版使用 Linux 7.3、主线 `asus-armoury`，已安装 NVIDIA 稳定驱动和开源内核模块，但不启用 PRIME Offload/Sync。实际设备必须先读取 `lspci -nn`，再根据显示连接拓扑和 NixOS 官方 NVIDIA 文档填写 PCI Bus ID；不应根据“RTX 4060 Laptop”这个商品名推断 Bus ID。通用版不安装 NVIDIA 专有驱动。
+Generic 与 ROG 两个变体当前都使用 `pkgs.linuxPackages_latest`；内核版本由锁定的 Nixpkgs 修订决定，并未单独固定 Linux 7.3。ROG 版显式加载主线 `asus-armoury`，安装 NVIDIA 稳定驱动和开源内核模块，但不启用 PRIME Offload/Sync。实际设备必须先读取 `lspci -nn`，再根据显示连接拓扑和 NixOS 官方 NVIDIA 文档填写 PCI Bus ID；不应根据“RTX 4060 Laptop”这个商品名推断 Bus ID。通用版不安装 NVIDIA 专有驱动。
 
 ## 7. 刻意不放入默认镜像的东西
 
 - 完整 KDE/GNOME 桌面：与 Niri 桌面栈重复，增加 ISO 体积。
 - Waybar、Mako、Wofi：Noctalia 已经覆盖相同职责。
-- Steam、CUDA、Docker：面向日常安装后的主机，不属于通用 Live 维护环境的基础需求。
+- CUDA、Docker：面向日常安装后的主机，不属于默认 Live 维护环境的基础需求。
 - NVIDIA PRIME Offload / Sync：必须按目标笔记本 PCI 拓扑配置；ROG 版已预装稳定驱动。
 - 个人代理订阅和密钥：绝不写进公开仓库和公开构建产物。
 - 自动分区/一键安装器：当前镜像是可用桌面型 Live 环境，不会自动格式化硬盘。
@@ -123,8 +123,8 @@ ROG 版使用 Linux 7.3、主线 `asus-armoury`，已安装 NVIDIA 稳定驱动�
 
 ## ROG image, Linux 7.3, NVIDIA, Armoury, and ZFS
 
-The ROG variant pins `boot.kernelPackages` to `pkgs.linuxPackages_7_3`, rather than the moving `linuxPackages_latest` alias. This keeps the image on the requested 7.3 kernel series while still receiving stable point releases from the current Nixpkgs revision. The in-tree `asus-armoury` module is part of Linux 6.19 and newer and is explicitly loaded by the ROG module.
+Both variants currently use `pkgs.linuxPackages_latest` from the locked Nixpkgs revision. The kernel series therefore changes only when the lock file is intentionally updated; it is not separately pinned to Linux 7.3. The in-tree `asus-armoury` module is explicitly loaded by the ROG module.
 
 The ROG image enables the proprietary NVIDIA stable driver with the open kernel module. The package is selected from `config.boot.kernelPackages.nvidiaPackages.stable`, so it is built against the same kernel package set. PRIME Offload/Sync is deliberately left unconfigured until the actual laptop's PCI Bus IDs are measured.
 
-OpenZFS may not yet support the Linux 7.3 ABI in the selected Nixpkgs revision. The ROG Live image therefore explicitly omits ZFS rather than marking a broken `zfs-kernel` package as allowed. The generic variant retains its original default LTS kernel and filesystem support. See `docs/ROG-HARDWARE.md`.
+`modules/core/base.nix` disables the ZFS filesystem for both variants with `lib.mkForce false`; this is not an ROG-only difference. Other filesystem support is inherited from the selected NixOS installation profile and package set. See `docs/ROG-HARDWARE.md`.

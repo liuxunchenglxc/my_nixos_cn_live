@@ -181,7 +181,6 @@ jobs:
         env:
           VARIANT: ${{ steps.variant.outputs.variant }}
           TARGET: ${{ steps.variant.outputs.target }}
-          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
           nix build ".#$TARGET" --show-trace -L --out-link result
@@ -215,7 +214,7 @@ jobs:
           echo "iso_name=$iso_name" >> "$GITHUB_OUTPUT"
           echo "ISO SHA256: $iso_sha256"
 
-          if [[ "$EVENT_NAME" == "push" && "$GITHUB_REF" == refs/tags/v* ]]; then
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             release_dir="dist/release"
             source_dir="$RUNNER_TEMP/nixos-cn-live-release-source"
             mkdir -p "$release_dir" "$source_dir"
@@ -255,7 +254,7 @@ jobs:
           retention-days: 30
 
       - name: Upload source and lock bundle for a version Release
-        if: success() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        if: success() && startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v7.0.2
         with:
           name: ${{ steps.package.outputs.release_bundle_artifact_name }}

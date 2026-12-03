@@ -12,7 +12,7 @@ if [[ $# -ne 2 ]]; then
   exit 2
 fi
 
-for command in realpath lsblk findmnt blockdev dd; do
+for command in realpath lsblk findmnt blockdev dd tr cut grep stat umount sync; do
   command -v "$command" >/dev/null 2>&1 || {
     echo "Required command not found: $command" >&2
     exit 127

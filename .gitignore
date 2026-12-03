@@ -2,6 +2,7 @@
 /dist
 /.direnv
 .direnv
+/flake.lock
 
 # Python syntax checks and local test runs
 __pycache__/

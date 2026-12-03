@@ -292,8 +292,9 @@ in
     fi
   '';
 
-  # Rime Ice full Pinyin is the default schema; Xiaohe double Pinyin remains
-  # available as an alternative. Learned data stays in the writable home.
+  # Oh My Rime's rime_mint full-Pinyin schema is the default; Xiaohe
+  # double Pinyin remains available as an alternative. Learned data stays in
+  # the writable home.
   # home.file.".local/share/fcitx5/rime/default.custom.yaml".text = ''
   # patch:
   #   schema_list:

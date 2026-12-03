@@ -121,7 +121,7 @@ Generic 与 ROG 两个变体当前都使用 `pkgs.linuxPackages_latest`；内核
 - 自动分区/一键安装器：当前镜像是可用桌面型 Live 环境，不会自动格式化硬盘。
 
 
-## ROG image, Linux 7.3, NVIDIA, Armoury, and ZFS
+## ROG image, NVIDIA, Armoury, and ZFS
 
 Both variants currently use `pkgs.linuxPackages_latest` from the locked Nixpkgs revision. The kernel series therefore changes only when the lock file is intentionally updated; it is not separately pinned to Linux 7.3. The in-tree `asus-armoury` module is explicitly loaded by the ROG module.
 

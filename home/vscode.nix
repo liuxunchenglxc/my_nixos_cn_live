@@ -50,12 +50,12 @@ in
 
       if [ -L "$settings" ] || [ ! -e "$settings" ]; then
         rm -f "$settings"
-        cp \${vscodeSettingsFile} "$settings"
+        cp ${vscodeSettingsFile} "$settings"
       fi
 
       if [ -L "$stylesheet" ] || [ ! -e "$stylesheet" ]; then
         rm -f "$stylesheet"
-        cp \${inputs.vscode-markdown-style}/morandi-vscode.css "$stylesheet"
+        cp ${inputs.vscode-markdown-style}/morandi-vscode.css "$stylesheet"
       fi
 
       chmod u+rw "$settings" "$stylesheet"

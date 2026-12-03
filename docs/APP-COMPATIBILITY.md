@@ -22,7 +22,7 @@ WirePlumber 对 ALSA 输入和输出节点设置 session.suspend-timeout-seconds
 
 ## 腾讯会议、Wayland 与摄像头
 
-Nixpkgs 的 WeMeet 包已经包含 Wayland 屏幕共享 Hook 和摄像头 EGL 兼容库。本项目启动器保留该包原有的摄像头/屏幕共享预加载逻辑，同时强制 Qt 使用 XCB/XWayland，并显式选择 Mesa EGL vendor，以避开部分混合显卡环境中的 NVIDIA EGL/GLX 路径冲突。Niri 使用 GNOME 与 GTK Desktop Portal，并通过 PipeWire 提供屏幕共享；不要额外并行启动 wlroots Portal 实现来替换 Niri 的 GNOME 截屏路径。该环境变量组合仍需要在具体笔记本上分别验证本地摄像头预览、远端摄像头采集和屏幕共享。
+Nixpkgs 的 WeMeet 包已经包含 Wayland 屏幕共享 Hook 和摄像头 EGL 兼容库。本项目启动器保留该包原有的摄像头/屏幕共享预加载逻辑，同时强制 Qt 使用 XCB/XWayland，并显式选择 Mesa EGL vendor，以避开部分混合显卡环境中的 NVIDIA EGL 路径冲突。Niri 使用 GNOME 与 GTK Desktop Portal，并通过 PipeWire 提供屏幕共享；不要额外并行启动 wlroots Portal 实现来替换 Niri 的 GNOME 截屏路径。该环境变量组合仍需要在具体笔记本上分别验证本地摄像头预览、远端摄像头采集和屏幕共享。
 
 摄像头能否工作仍取决于内核是否识别摄像头、设备节点权限和具体硬件。可在 Live 会话中用 v4l2-ctl --list-devices 或 ls -l /dev/video* 检查。GitHub Passkey/WebAuthn 登录本身不会调用普通笔记本摄像头：安全密钥、TPM/平台验证器和手机扫码属于不同认证路径；出现跨设备 QR 码时应由手机扫描。
 

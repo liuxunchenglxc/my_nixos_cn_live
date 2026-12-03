@@ -82,6 +82,7 @@ let
       wrapGAppsHook3
       makeWrapper
       copyDesktopItems
+      file
     ];
 
     buildInputs = with pkgs; [
@@ -105,9 +106,9 @@ let
       INTERPRETER="$(cat "$NIX_CC/nix-support/dynamic-linker")"
 
       for bin in waterfox waterfox-bin glxtest vaapitest; do
-        if [ -f "$out/lib/waterfox/$bin" ]; then
-          patchelf --set-interpreter "$INTERPRETER" \
-            "$out/lib/waterfox/$bin"
+        binary="$out/lib/waterfox/$bin"
+        if [ -f "$binary" ] && [[ "$(file -b "$binary")" == ELF* ]]; then
+          patchelf --set-interpreter "$INTERPRETER" "$binary"
         fi
       done
 

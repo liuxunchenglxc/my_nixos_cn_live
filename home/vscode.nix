@@ -48,12 +48,12 @@ in
 
       mkdir -p "$config_dir"
 
-      if [ -L "$settings" ] || [ ! -e "$settings" ]; then
+      if [ -L "$settings" ] || [ ! -e "$settings" ] || [ ! -w "$settings" ]; then
         rm -f "$settings"
         cp ${vscodeSettingsFile} "$settings"
       fi
 
-      if [ -L "$stylesheet" ] || [ ! -e "$stylesheet" ]; then
+      if [ -L "$stylesheet" ] || [ ! -e "$stylesheet" ] || [ ! -w "$stylesheet" ]; then
         rm -f "$stylesheet"
         cp ${inputs.vscode-markdown-style}/morandi-vscode.css "$stylesheet"
       fi

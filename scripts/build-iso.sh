@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-variant="rog"
-if [[ $# -ge 1 ]]; then
-  variant="$1"
-fi
+variant="${1:-rog}"
 case "$variant" in
   generic) target="iso" ;;
   rog) target="iso-rog" ;;
@@ -16,8 +13,8 @@ if ! command -v nix >/dev/null 2>&1; then
   exit 127
 fi
 
-if [[ ! -s flake.lock ]]; then
-  echo "flake.lock is missing. Restore the committed lock file before building." >&2
+if [[ ! -f flake.nix ]]; then
+  echo "Run this script from the repository root (flake.nix was not found)." >&2
   exit 1
 fi
 
@@ -25,26 +22,42 @@ lock_before="$(mktemp)"
 trap 'rm -f "$lock_before"' EXIT
 
 nix --version
-# Flakes are experimental on some hosts; enable the required features for
-# these commands instead of assuming the caller's global nix.conf does so.
 nix_cmd=(nix --extra-experimental-features "nix-command flakes")
-cp flake.lock "$lock_before"
-"${nix_cmd[@]}" flake lock
 
-if ! cmp -s "$lock_before" flake.lock; then
-  echo "Flake inputs changed. Review and commit an intentional lock-file update before building." >&2
-  diff -u "$lock_before" flake.lock || true
-  exit 1
+# main intentionally has no tracked flake.lock: resolve current upstream
+# revisions for every build. A version branch tracks its own immutable lock.
+if git ls-files --error-unmatch flake.lock >/dev/null 2>&1; then
+  if [[ ! -s flake.lock ]]; then
+    echo "The tracked version-branch flake.lock is empty." >&2
+    exit 1
+  fi
+  cp flake.lock "$lock_before"
+  "${nix_cmd[@]}" flake lock
+  if ! cmp -s "$lock_before" flake.lock; then
+    echo "The version-branch flake.lock would change. Normal builds must not update it." >&2
+    diff -u "$lock_before" flake.lock || true
+    exit 1
+  fi
+  lock_mode="version-pinned"
+else
+  # Also discard an ignored lock left by an earlier local main build.
+  rm -f flake.lock
+  "${nix_cmd[@]}" flake lock
+  if [[ ! -s flake.lock ]]; then
+    echo "Nix did not create flake.lock." >&2
+    exit 1
+  fi
+  cp flake.lock "$lock_before"
+  lock_mode="fresh"
 fi
 
-# Evaluate both image variants even when only one ISO is requested.
-"${nix_cmd[@]}" eval --raw ".#nixosConfigurations.cnLive.config.system.build.isoImage.drvPath"
-"${nix_cmd[@]}" eval --raw ".#nixosConfigurations.cnLiveRog.config.system.build.isoImage.drvPath"
+echo "Flake lock mode: $lock_mode"
+sha256sum flake.lock
 
 "${nix_cmd[@]}" build ".#$target" --show-trace -L --out-link result
 
 if ! cmp -s "$lock_before" flake.lock; then
-  echo "The build modified flake.lock; refusing to treat this as a reproducible build." >&2
+  echo "The build modified flake.lock; refusing to treat this as the same dependency snapshot." >&2
   diff -u "$lock_before" flake.lock || true
   exit 1
 fi

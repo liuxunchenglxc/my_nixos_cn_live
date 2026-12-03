@@ -6,12 +6,18 @@
 
 | 组件 | 配置位置 | 作用 / 依据 |
 |---|---|---|
-| NixOS Flakes | `flake.nix` | 锁定输入、导出两个 ISO 构建目标 |
-| Nixpkgs unstable | `flake.nix` | Niri、Noctalia 和新桌面组件跟进较快；用 `flake.lock` 固定每次构建版本 |
+| NixOS Flakes | `flake.nix` | 声明系统输入和两个 ISO 构建目标 |
+| Nixpkgs unstable | `flake.nix` | main 每次构建重新解析上游版本；`vX.Y.Z` 版本分支使用各自保存的 `flake.lock` |
 | Home Manager | `flake.nix`, `hosts/live.nix` | 把 Noctalia、终端和用户 dotfiles 纳入声明式配置 |
 | NixOS 官方 Live CD 模块 | `hosts/live.nix` | 基础启动、安装工具、自动识别硬件和安装介质支持 |
 | 本地源码副本 | `hosts/live.nix` | `/etc/nixos-cn-live` 可在启动后离线查看项目源文件 |
-| CI | `.github/workflows/build-iso.yml` | Actions 获取 Flake 输入、验证、构建、上传 ISO、校验和与 lock 文件 |
+| CI | `.github/workflows/build-iso.yml` | 按当前分支策略解析或复用 lock、构建所选 ISO 变体；临时上传 ISO，Tag Release 保存源码和 `flake.lock` |
+
+### Flake lock 与个人版本
+
+`main` 不跟踪 `flake.lock`。每次 main、PR 或临时构建都会从 `flake.nix` 重新解析上游输入，锁文件只在本次构建中使用并作为短期 Actions Artifact 留档。
+
+`vX.Y.Z` 版本分支保存该版本第一次构建生成的 `flake.lock`。后续构建直接复用它，并检查 Nix 是否试图改变锁文件；普通构建不会更新版本锁。推送同名 Tag 后，发布 Job 将锁文件写入同名版本分支，并在 GitHub Release 附上独立的 `flake.lock` 和包含同一锁文件的源码归档。ISO 仅作为临时 Actions Artifact，不上传到 Release。
 
 ## 2. Niri 桌面栈
 
@@ -109,7 +115,7 @@ Rime schema 区分如下：
 
 `iso-rog` 启用 `services.asusd.enable`、`programs.rog-control-center.enable` 和 `asusctl`，并停用 power-profiles-daemon。参考 asusctl 官方 NixOS 指南：asusd 自己管理 ACPI `platform_profile` 和 CPU EPP，不应让另一个电源配置 daemon 同时写入。
 
-Generic 与 ROG 两个变体当前都使用 `pkgs.linuxPackages_latest`；内核版本由锁定的 Nixpkgs 修订决定，并未单独固定 Linux 7.3。ROG 版显式加载主线 `asus-armoury`，安装 NVIDIA 稳定驱动和开源内核模块，但不启用 PRIME Offload/Sync。实际设备必须先读取 `lspci -nn`，再根据显示连接拓扑和 NixOS 官方 NVIDIA 文档填写 PCI Bus ID；不应根据“RTX 4060 Laptop”这个商品名推断 Bus ID。通用版不安装 NVIDIA 专有驱动。
+Generic 与 ROG 两个变体当前都使用 `pkgs.linuxPackages_latest`。main 每次构建选取当次解析到的 Nixpkgs 修订；`vX.Y.Z` 版本分支则使用其固定的 Flake lock。ROG 版显式加载主线 `asus-armoury`，安装 NVIDIA 稳定驱动和开源内核模块，但不启用 PRIME Offload/Sync。实际设备必须先读取 `lspci -nn`，再根据显示连接拓扑和 NixOS 官方 NVIDIA 文档填写 PCI Bus ID；不应根据“RTX 4060 Laptop”这个商品名推断 Bus ID。通用版不安装 NVIDIA 专有驱动。
 
 ## 7. 刻意不放入默认镜像的东西
 

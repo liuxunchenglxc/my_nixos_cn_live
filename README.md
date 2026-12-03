@@ -25,7 +25,37 @@
 
 ## 构建与版本锁定
 
-Pull Request 默认只运行脚本检查、两个 NixOS 变体的配置求值和 Niri 配置检查，不构建 ISO。手动运行工作流时，`build_iso` 默认为关闭；只有明确启用后才会继续构建所选 ISO。推送到 `main`、版本分支或版本 Tag 时仍按原流程构建 ISO。
+#### 自动触发规则
+
+| GitHub 事件 | 是否触发工作流 | 是否构建 ISO | 说明 |
+|---|---:|---:|---|
+| Push 到 `main` | 是 | 是 | 每次正常推送都会构建 ROG 版 ISO |
+| Push 到 `v*` 版本分支（例如 `v1.2.3`） | 是 | 是 | 构建该版本分支对应的 ISO，并固定该分支的 `flake.lock` |
+| Push `v*` Tag（例如 `v1.2.3`） | 是 | 是 | 构建 ISO，并创建或更新对应 GitHub Release |
+| Pull Request 指向 `main` | 是 | 否 | 只执行脚本检查、两个 NixOS 配置求值和 Niri 配置检查 |
+| Push 到其他分支 | 否 | 否 | 当前 workflow 的 push 分支过滤器只监听 `main` 和 `v*` |
+| Push 不匹配 `v*` 的 Tag | 否 | 否 | 当前 workflow 只监听 `v*` Tag |
+
+普通 push 到 `main`、`v*` 分支和推送 `v*` Tag，都会自动构建 ISO；不需要手动启动工作流。PR 则只做验证，不构建 ISO。
+
+#### 手动触发
+
+在 Actions 页面手动运行工作流时，可以选择 `generic` 或 `rog` 变体，并设置 `build_iso`：
+
+- `build_iso=false`（默认）：只运行验证，不构建 ISO。
+- `build_iso=true`：验证通过后构建所选变体的 ISO。
+
+#### Tag 构建产物与 Release
+
+推送 `v1.2.3` 这类 Tag 时，ISO **会正常构建**，但不会作为 Release 附件上传：
+
+- ISO 作为 Actions Artifact 保存 30 天，可从对应 workflow run 下载。
+- GitHub Release 只发布本次构建使用的 `flake.lock` 和匹配的源码归档，不发布 ISO。
+- 如果存在同名版本分支，Tag 构建使用该分支的 `flake.lock`；如果不存在，则从当前输入生成锁文件，并在发布流程中创建对应版本分支。
+
+#### 跳过规则
+
+当前 workflow **没有实现 `[iso skip]` 标记**，因此该字样不会改变构建行为。`[ci skip]` / `[skip ci]` 属于 GitHub Actions 识别的整条工作流跳过标记，不是“保留验证、只跳过 ISO 构建”的开关。
 
 本仓库不在 `main` 分支保存 `flake.lock`。`main` 是个人最新构建分支：每次 CI 或本地构建都会从当前 `flake.nix` 重新解析上游输入，生成仅供本次构建使用的 `flake.lock`。该文件被 Git 忽略，不会进入 `main` 的提交历史。
 

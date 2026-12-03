@@ -291,7 +291,7 @@ in
       # Migrate a readable legacy symlink to a regular writable file instead
       # of discarding a profile that may contain user-selected input methods.
       if [ -r "$profile" ]; then
-        tmp="$profile.migrate.$"
+        tmp="$profile.migrate.$BASHPID"
         $DRY_RUN_CMD cp -L "$profile" "$tmp"
         $DRY_RUN_CMD rm -f "$profile"
         $DRY_RUN_CMD mv "$tmp" "$profile"

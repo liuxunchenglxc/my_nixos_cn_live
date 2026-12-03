@@ -39,13 +39,13 @@ let
     paths = [ pkgs.wpsoffice-cn ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
     postBuild = ''
-      for executable in \${pkgs.wpsoffice-cn}/bin/*; do
+      for executable in ${pkgs.wpsoffice-cn}/bin/*; do
         [ -x "$executable" ] || continue
         name="$(basename "$executable")"
         rm -f "$out/bin/$name"
-        makeWrapper "$executable" "$out/bin/$name" \\
-          --set QT_IM_MODULE fcitx \\
-          --prefix QT_PLUGIN_PATH : "\${pkgs.libsForQt5.fcitx5-qt}/\${pkgs.libsForQt5.qtbase.qtPluginPrefix}"
+        makeWrapper "$executable" "$out/bin/$name" \
+          --set QT_IM_MODULE fcitx \
+          --prefix QT_PLUGIN_PATH : "${pkgs.libsForQt5.fcitx5-qt}/${pkgs.libsForQt5.qtbase.qtPluginPrefix}"
       done
     '';
   };
@@ -59,9 +59,9 @@ let
     nativeBuildInputs = [ pkgs.makeWrapper ];
     postBuild = ''
       rm -f "$out/bin/wemeet"
-      makeWrapper \${pkgs.wemeet}/bin/wemeet "$out/bin/wemeet" \\
-        --set __EGL_VENDOR_LIBRARY_FILENAMES \\
-          "\${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json"
+      makeWrapper ${pkgs.wemeet}/bin/wemeet "$out/bin/wemeet" \
+        --set __EGL_VENDOR_LIBRARY_FILENAMES \
+          "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json"
     '';
   };
 

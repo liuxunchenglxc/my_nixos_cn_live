@@ -53,6 +53,17 @@
 - GitHub Release 只发布本次构建使用的 `flake.lock` 和匹配的源码归档，不发布 ISO。
 - 如果存在同名版本分支，Tag 构建使用该分支的 `flake.lock`；如果不存在，则从当前输入生成锁文件，并在发布流程中创建对应版本分支。
 
+#### BuzzHeavier 自动上传
+
+ISO 构建完成后，workflow 会将镜像上传到 BuzzHeavier，并把下载链接写入本次 Actions run 的 Summary。原有 GitHub Actions Artifact 仍会保留 30 天，作为备用下载方式。
+
+首次使用前，在仓库 **Settings → Secrets and variables → Actions → Repository secrets** 中配置：
+
+- `BUZZHEAVIER_ID`：BuzzHeavier 账户 ID（作为 Bearer Token 使用）。
+- `DIR`：目标 BuzzHeavier 文件夹的 Directory ID。
+
+普通 Push 和版本构建会自动上传；手动运行 workflow 时，只有选择 `build_iso=true` 才会上传。Pull Request 仍只执行验证。BuzzHeavier 上传失败会在 Summary 中显示错误，但不会影响已经完成的 ISO 构建、Artifact 保存或版本源码发布。
+
 #### 版本锁定策略
 
 本仓库不在 `main` 分支保存 `flake.lock`。`main` 是个人最新构建分支：每次 CI 或本地构建都会从当前 `flake.nix` 重新解析上游输入，生成仅供本次构建使用的 `flake.lock`。该文件被 Git 忽略，不会进入 `main` 的提交历史。

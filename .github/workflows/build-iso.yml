@@ -309,7 +309,7 @@ jobs:
         shell: bash
         env:
           BUZZHEAVIER_ID: ${{ secrets.BUZZHEAVIER_ID }}
-          DIR: ${{ secrets.DIR }}
+          DIR: ${{ secrets.BUZZHEAVIER_DIR }}
           ISO_PATH: dist/iso/${{ steps.package.outputs.iso_name }}
         run: |
           set -euo pipefail

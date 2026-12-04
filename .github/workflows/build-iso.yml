@@ -302,6 +302,21 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Upload ISO to BuzzHeavier
+        id: buzzheavier
+        if: success() && steps.mode.outputs.build_iso == 'true'
+        continue-on-error: true
+        shell: bash
+        env:
+          BUZZHEAVIER_ID: ${{ secrets.BUZZHEAVIER_ID }}
+          DIR: ${{ secrets.DIR }}
+          ISO_PATH: dist/iso/${{ steps.package.outputs.iso_name }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$BUZZHEAVIER_ID" ]]; then
+            echo "::add-mask::$BUZZHEAVIER_ID"
+          fi
+          python3 scripts/upload_buzzheavier.py "$BUZZHEAVIER_ID" "$DIR" "$ISO_PATH"
   # Version branches keep their own lock. The lock is committed even when the
   # first ISO build fails, so a retry uses the exact same dependency snapshot.
   # Only this job receives contents: write.

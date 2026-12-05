@@ -58,7 +58,7 @@ binds {
   Mod+Space hotkey-overlay-title="打开 Noctalia 启动器" { spawn-sh "noctalia msg panel-toggle launcher"; }
   Mod+S hotkey-overlay-title="打开 Noctalia 控制中心" { spawn-sh "noctalia msg panel-toggle control-center"; }
   Mod+Shift+Comma hotkey-overlay-title="打开 Noctalia 设置" { spawn-sh "noctalia msg settings-toggle"; }
-  Mod+Shift+D hotkey-overlay-title="打开 Niri 显示设置" { spawn "niri-display-settings"; }
+  Mod+Shift+D hotkey-overlay-title="打开显示器布局设置" { spawn "wdisplays"; }
   Mod+Shift+C hotkey-overlay-title="打开计算器" { spawn "gnome-calculator"; }
   Mod+Shift+Space hotkey-overlay-title="切换输入法" { spawn "fcitx5-remote" "-t"; }
 

@@ -30,13 +30,6 @@
     # Do not add inputs.noctalia.inputs.nixpkgs.follows = "nixpkgs".
     noctalia.url = "github:noctalia-dev/noctalia/cachix";
 
-    # A Niri-native display settings GUI. It talks to Niri's own output IPC
-    # instead of wlroots-only wlr-output-management protocols.
-    niri-display-settings = {
-      url = "github:SHORiN-KiWATA/niri-display-settings";
-      flake = false;
-    };
-
     fcitx5-theme-mint = {
       url = "github:witt-bit/fcitx5-theme-mint";
       flake = false;

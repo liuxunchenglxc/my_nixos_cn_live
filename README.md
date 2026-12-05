@@ -12,17 +12,59 @@
 
 ### 待处理
 
-* 腾讯会议笔记本摄像头无法使用，屏幕共享无法使用
-* Stellarium DE440星历表未正确激活
-* qBittorrent 未成功配置搜索插件
-* Jackett 未成功配置任何配置
-* Shift + Super + D 开启后的分辨率管理软件，应用后导致 Kernel Panic，需要替换成之前提交中的软件。这个软件虽然界面好看一些，但是不管用。
+（暂无）
 
 ### 已处理，待验证
 
+* 腾讯会议笔记本摄像头与屏幕共享：保留 Nixpkgs WeMeet 自带的摄像头兼容库和 Wayland 屏幕共享 Hook；启动器改用 XWayland/XCB，EGL 厂商交由 GLVND 自动选择；新增 guvcview，可先独立检查 UVC/V4L2 摄像头采集链路，再分别验证 WeMeet 的摄像头与共享。
+* Stellarium DE440：改为在每次启动 Stellarium 前写入可写的用户配置，显式启用 DE440 并设置星历文件绝对路径，保留其他用户配置；仍需确认应用实际加载 DE440。
+* qBittorrent 搜索插件：启动初始化任务将 Jackett Nova3 插件、API 配置和搜索开关写入当前用户目录；FlareSolverr 配置失败不再阻止插件安装，仍需在 qBittorrent 中验证搜索。
+* Jackett：公共索引器配置任务改为独立等待 Jackett 并以服务账户运行，不再依赖 qBittorrent 初始化；定时器会重试未配置索引器，仍需检查实际启用结果。
+* Shift + Super + D 显示器设置：恢复此前使用的 `wdisplays`，移除导致问题的 Niri Display Settings 自定义包与快捷键入口；显示器调整仍需在实机验证。
 * VSCode无法正常加载Markdown样式表（似乎是Markdown样式表有问题，Windows下也无法加载）：通过将路径改为CDN下载，Windows验证通过。
 
 ## 构建与版本锁定
+
+#### 自动触发规则
+
+| GitHub 事件 | 是否触发工作流 | 是否构建 ISO | 说明 |
+|---|---:|---:|---|
+| Push 到 `main` | 是 | 是 | 每次正常推送都会构建 ROG 版 ISO |
+| Push 到 `v*` 版本分支（例如 `v1.2.3`） | 是 | 是 | 构建该版本分支对应的 ISO，并固定该分支的 `flake.lock` |
+| Push `v*` Tag（例如 `v1.2.3`） | 是 | 是 | 构建 ISO，并创建或更新对应 GitHub Release |
+| Pull Request 指向 `main` | 是 | 否 | 只执行脚本检查、两个 NixOS 配置求值和 Niri 配置检查 |
+| Push 到其他分支 | 否 | 否 | 当前 workflow 的 push 分支过滤器只监听 `main` 和 `v*`；若该分支已有指向 `main` 的 PR，则更新会触发 PR 验证，但仍不构建 ISO |
+| Push 不匹配 `v*` 的 Tag | 否 | 否 | 当前 workflow 只监听 `v*` Tag |
+
+普通 push 到 `main`、`v*` 分支和推送 `v*` Tag，都会自动构建 ISO；不需要手动启动工作流。PR 则只做验证，不构建 ISO。
+
+#### 手动触发
+
+在 Actions 页面手动运行工作流时，可以选择 `generic` 或 `rog` 变体，并设置 `build_iso`：
+
+- `build_iso=false`（默认）：只运行验证，不构建 ISO。
+- `build_iso=true`：验证通过后构建所选变体的 ISO。
+
+#### Tag 构建产物与 Release
+
+推送 `v1.2.3` 这类 Tag 时，ISO **会正常构建**，但不会作为 Release 附件上传：
+
+- ISO 作为 Actions Artifact 保存 30 天，可从对应 workflow run 下载。
+- GitHub Release 只发布本次构建使用的 `flake.lock` 和匹配的源码归档，不发布 ISO。
+- 如果存在同名版本分支，Tag 构建使用该分支的 `flake.lock`；如果不存在，则从当前输入生成锁文件，并在发布流程中创建对应版本分支。
+
+#### BuzzHeavier 自动上传
+
+ISO 构建完成后，workflow 会将镜像上传到 BuzzHeavier，并把下载链接写入本次 Actions run 的 Summary。原有 GitHub Actions Artifact 仍会保留 30 天，作为备用下载方式。
+
+首次使用前，在仓库 **Settings → Secrets and variables → Actions → Repository secrets** 中配置：
+
+- `BUZZHEAVIER_ID`：BuzzHeavier 账户 ID（作为 Bearer Token 使用）。
+- `DIR`：目标 BuzzHeavier 文件夹的 Directory ID。
+
+普通 Push 和版本构建会自动上传；手动运行 workflow 时，只有选择 `build_iso=true` 才会上传。Pull Request 仍只执行验证。BuzzHeavier 上传失败会在 Summary 中显示错误，但不会影响已经完成的 ISO 构建、Artifact 保存或版本源码发布。
+
+#### 版本锁定策略
 
 本仓库不在 `main` 分支保存 `flake.lock`。`main` 是个人最新构建分支：每次 CI 或本地构建都会从当前 `flake.nix` 重新解析上游输入，生成仅供本次构建使用的 `flake.lock`。该文件被 Git 忽略，不会进入 `main` 的提交历史。
 
@@ -64,7 +106,7 @@ home/niri/config.kdl           Niri 键位与启动项
 | Yazi | 终端文件管理器 |
 | Waterfox | Web 浏览器（保留自带的Firefox） |
 | GNOME Calculator | 计算器 |
-| Niri Display Settings | 基于 Niri IPC 的显示器配置工具，支持临时预览、倒计时回滚和校验后写入 |
+| wdisplays | 使用 wlr-output-management 协议调整当前会话的显示器布局 |
 
 桌面辅助组件：
 - xwayland-satellite：XWayland 应用兼容。
@@ -139,6 +181,7 @@ home/niri/config.kdl           Niri 键位与启动项
 |---|---|
 | MPV | 视频播放器 |
 | imv | 图片查看器 |
+| guvcview | UVC/V4L2 摄像头实时预览与拍摄，用于独立验证摄像头设备 |
 | File Roller | 压缩文件管理 |
 | Tumbler | 文件缩略图生成 |
 | Grim | Wayland 截图 |

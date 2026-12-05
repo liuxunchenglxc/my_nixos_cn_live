@@ -5,7 +5,7 @@ let
     "${config.xdg.configHome}/Code/User/morandi-vscode.css";
   
   morandiCssUrl =
-    "https://cdn.jsdelivr.net/gh/liuxunchenglxc/my_vscode_markdown_style@main/morandi-vscode.css";
+    "https://cdn.jsdelivr.net/gh/liuxunchenglxc/my_vscode_markdown_style@main/morandi-dark-vscode.css";
 
   markdownPdfPlus =
     pkgs.nix-vscode-extensions.vscode-marketplace-release

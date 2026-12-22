@@ -37,6 +37,13 @@ let
   vscodeSettingsFile = pkgs.writeText "vscode-settings.json"
     (builtins.toJSON vscodeSettings);
 
+  # VS Code updates argv.json when the display language is changed. Keep this
+  # file writable instead of using Home Manager's default store symlink.
+  vscodeArgvSettingsFile = pkgs.writeText "vscode-argv.json"
+    (builtins.toJSON {
+      locale = "zh-cn";
+    });
+
 in
 {
 
@@ -62,6 +69,33 @@ in
       fi
 
       chmod u+rw "$settings" "$stylesheet"
+    '';
+
+  # VS Code's runtime arguments file must remain writable: the language
+  # picker updates argv.json itself. Migrate the old Home Manager store
+  # symlink to a regular file, preserving its contents and any extra flags.
+  # Seed the Chinese locale only when no user-owned file exists yet.
+  home.activation.installWritableVSCodeArgv =
+    lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      vscode_dir="$HOME/.vscode"
+      argv="$vscode_dir/argv.json"
+
+      mkdir -p "$vscode_dir"
+
+      if [ -L "$argv" ]; then
+        tmp="$argv.migrate.$BASHPID"
+        if [ -r "$argv" ]; then
+          cp -L "$argv" "$tmp"
+        else
+          cp ${vscodeArgvSettingsFile} "$tmp"
+        fi
+        rm -f "$argv"
+        mv "$tmp" "$argv"
+      elif [ ! -e "$argv" ]; then
+        cp ${vscodeArgvSettingsFile} "$argv"
+      fi
+
+      chmod u+rw "$argv"
     '';
 
   programs.vscode = {
@@ -97,9 +131,6 @@ in
       keybindings = [ ];
     };
 
-    argvSettings = {
-      locale = "zh-cn";
-    };
   };
 
   home.packages = with pkgs; [

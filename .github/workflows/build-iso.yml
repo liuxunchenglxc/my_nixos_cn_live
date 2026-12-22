@@ -218,21 +218,36 @@ jobs:
           TARGET: ${{ steps.variant.outputs.target }}
         run: |
           set -euo pipefail
+
+          # Capture the build-start hour once in the user's local timezone.
+          # The 9's complement makes newer timestamps sort first alphabetically.
+          build_stamp="$(TZ=Asia/Singapore date +%y%m%d%H)"
+          reverse_stamp="$(printf '%s' "$build_stamp" | tr '0123456789' '9876543210')"
+          if [[ ! "$build_stamp" =~ ^[0-9]{8}$ || ! "$reverse_stamp" =~ ^[0-9]{8}$ ]]; then
+            echo "Invalid build timestamp: $build_stamp" >&2
+            exit 1
+          fi
+          echo "Build timestamp (Asia/Singapore): $build_stamp (reverse: $reverse_stamp)"
+
           nix build ".#$TARGET" --show-trace -L --out-link result
           test -d result/iso
           mapfile -t images < <(find -L result/iso -maxdepth 1 -type f -name '*.iso' -print)
           if [[ ${#images[@]} -ne 1 ]]; then
-            printf 'Expected exactly one ISO, found %s\n' "${#images[@]}" >&2
+            printf 'Expected exactly one ISO, found %s\\n' "${#images[@]}" >&2
             find -L result -maxdepth 3 -type f -print >&2
             exit 1
           fi
 
-          iso_name="$(basename "${images[0]}")"
+          source_iso_name="$(basename "${images[0]}")"
           expected_prefix="nixos-cn-live-${VARIANT}-"
-          if [[ "$iso_name" != "$expected_prefix"*.iso ]]; then
-            echo "Unexpected ISO filename: $iso_name (expected prefix: $expected_prefix)" >&2
+          if [[ "$source_iso_name" != "$expected_prefix"*.iso ]]; then
+            echo "Unexpected ISO filename: $source_iso_name (expected prefix: $expected_prefix)" >&2
             exit 1
           fi
+
+          # Keep the Nix-generated commit/architecture suffix unchanged.
+          iso_suffix="${source_iso_name#"$expected_prefix"}"
+          iso_name="${expected_prefix}${reverse_stamp}-${build_stamp}-${iso_suffix}"
 
           mkdir -p dist/iso
           iso_path="dist/iso/$iso_name"

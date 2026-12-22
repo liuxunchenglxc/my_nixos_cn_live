@@ -1,85 +1,169 @@
-# 主力桌面系统完整性审查
+# 系统基础设施与启动链路审查
 
-## 审查目标与边界
+## 审查范围
 
-本仓库当前以 SSD 启动的 NixOS Live 系统作为个人主力桌面环境：系统根文件系统来自 ISO，`/home` 与 `/shared` 是独立的可选持久化分区。审查标准因此从“能启动、能救援”提升为“日常桌面功能完整、应用集成一致、重启和更换 ISO 后用户数据仍可持续使用”。
+本审查只覆盖操作系统基础设施、桌面会话依赖、启动顺序和自动启动服务。应用软件是否齐全不属于本文件范围。
 
-本次审查以当前 `main` 的 NixOS 模块、Home Manager 配置、Niri 键位和 README 软件清单为依据。它是静态配置审查；没有在目标笔记本上验证外设，也没有声称所有应用已经完成运行时测试。
+目标形态：从 SSD 启动 ISO 根文件系统，使用独立持久化 `/home` 和 `/shared`，以 Niri + Noctalia 作为长期主力桌面。结论来自当前仓库的 NixOS / Home Manager 配置及 Nixpkgs 模块源码；尚未在目标笔记本上完成新 ISO 的启动日志和硬件实测。
 
-## 已经具备的基础设施
+## 关键问题：登录管理器与启动闪屏
 
-以下内容已经明确配置，不应因为应用界面简陋就重复安装同类组件：
+### 当前配置的问题
 
-- **图形会话**：Niri、Noctalia、greetd/tuigreet、XWayland（xwayland-satellite）。
-- **桌面集成**：XDG Desktop Portal、GTK 与 GNOME Portal 后端、Polkit Agent、GNOME Keyring、dconf。
-- **文件与可移动存储**：Thunar、Thunar Volume Manager、Thunar Archive Plugin、Tumbler、File Roller、UDisks2、GVfs。
-- **音频与蓝牙**：PipeWire、WirePlumber、PulseAudio 兼容层、ALSA、RTKit、BlueZ、Blueman、Pavucontrol。
-- **中文输入与字体**：Fcitx5、GTK 输入法插件、Rime、薄荷方案、万象语法模型、CJK 字体及 Emoji。
-- **媒体和创作**：MPV、imv、GIMP、Inkscape、Krita、darktable、digiKam、Fooyin、Picard、Audacity、Rosegarden、Stellarium。
-- **办公和开发**：WPS、WeChat、WeMeet、Okular、PDF Arranger、PDF4QT、VS Code、Git、Python、TeX Live Full、TeXstudio。
-- **下载与网络**：Firefox、Waterfox、FDM、qBittorrent、Jackett、FlareSolverr、Clash Mi、KDE Connect。
-- **存储与诊断**：GParted、GNOME Disks、常见文件系统工具、cryptsetup、LVM、mdadm、SMART/NVMe 工具、PCI/USB/传感器诊断工具。
-- **ROG 变体**：asusd、ROG Control Center、asus-armoury、NVIDIA 驱动和电池充电上限服务。
+原配置使用：
 
-### Qt 集成核查
+- greetd：登录会话管理守护进程，本身不提供图形登录界面。
+- tuigreet：命令行 greeter。
+- `initial_session`：启动时自动以 `nixos` 用户运行 `niri-session`。
+- `default_session`：自动会话退出后回退到 tuigreet。
+- `services.greetd.useTextGreeter = true`：明确告诉 NixOS 这是文本 greeter，并启用 tty1 的 TTY 标准输入/输出、TTYReset、TTYVHangup 和 TTYVTDisallocate 等配置。
 
-当前 `modules/desktop/niri.nix` 已启用 `qt.enable`，设置 `qt.platformTheme = "qt5ct"` 与 `qt.style = "adwaita-dark"`。NixOS 的 Qt 模块会自动安装 Qt 5 的 qt5ct、Qt 6 的 qt6ct，以及 Adwaita Qt 5/6 样式包，并设置 Qt 5/6 插件搜索路径。因此，**Qt 配置工具和样式插件本身并不是缺失项**。
+因此，命令行登录界面并不是 greetd 的固有限制，而是仓库主动选择 tuigreet 并启用了文本 greeter 模式。若初始 Niri 会话退出，greetd 会进入这个命令行回退界面。文本 greeter 的 TTY 切换也会让启动画面显得突兀。
 
-真正缺少的是 Qtct 的标准对话框默认设置。Qt 应用可以使用自己的 QFileDialog，而 Niri 已经配置的 GTK FileChooser Portal 不会自动接管所有 Qt 原生对话框。本次在系统级 `/etc/xdg/qt5ct/qt5ct.conf` 与 `/etc/xdg/qt6ct/qt6ct.conf` 中设置 `standard_dialogs=xdgdesktopportal`，让支持该机制的 Qt 5/6 应用将标准文件对话框交给 XDG Desktop Portal，再由 Niri 配置的 GTK 后端显示。用户目录中的 qt5ct/qt6ct 配置仍可覆盖系统默认值。
+### 本次修复
 
-Fooyin 的最终表现仍需在新 ISO 的真实桌面会话中验证；如果它绕过 Qt 标准对话框机制或使用自绘文件浏览器，此设置不会改变其界面。
+改用 NixOS 26.11+ 的 `services.displayManager.regreet` 模块：
 
-## 已确认的功能缺口
+- 保留 `initial_session`，正常启动仍然自动进入 Niri，不增加日常登录步骤。
+- ReGreet 作为 `default_session` 的图形化回退界面；只有自动会话退出时才显示。
+- 关闭文本 greeter 专用 TTY 模式，避免主动执行 TTY reset / hangup / disallocate。
+- ReGreet 使用 Adwaita Dark、Sarasa UI SC、Adwaita 图标和光标主题。
+- 删除仓库中重复声明的 greeter 用户和组；greetd 模块已经负责创建它们。
 
-### 1. 打印
+这解决的是“回退登录界面是命令行”的配置问题。它不能单凭静态审查证明 Niri 首次启动一定成功，也不能完全消除固件、内核和显示驱动初始化时的画面切换。若新 ISO 仍出现明显闪烁，应结合 greetd、Niri 和 systemd 日志定位；Plymouth 启动画面是另一个独立选项，本次不为掩盖启动错误而默认启用。
 
-当前配置没有启用 CUPS 打印服务，也没有配置打印机发现与管理界面。连接 USB 或网络打印机时，系统不具备完整的即插即用打印工作流。
+### 自动登录与安全边界
 
-可选补齐项：CUPS、Avahi（网络打印机发现，按网络环境决定）、system-config-printer。是否默认启用取决于是否需要日常打印；不应仅为了“软件看起来齐全”而启动常驻服务。
+当前 Live 用户继承官方安装介质的空密码行为，`wheelNeedsPassword = false`，并由 greetd 自动登录；SSH 明确关闭。这意味着本镜像是物理访问可信的单用户工作站配置，而不是具备账户隔离的多用户安装系统。屏幕锁定不能替代登录认证。若要作为可携带或可能被他人接触的日常系统，应另行设置真实用户密码，并重新评估自动登录和 sudo 策略。本次不擅自生成或设置用户密码。
 
-### 2. 扫描仪
+## 基础设施盘点
 
-当前没有启用 SANE，也没有扫描仪前端。若需要平板扫描仪或多功能一体机扫描，应补齐 SANE 后端与 Simple Scan（或同类前端）。
+### 1. 启动、内核与硬件
 
-### 3. 截图工作流
-
-系统安装了 `grim`、`slurp` 和 `wl-clipboard`，但 `home/niri/config.kdl` 没有 Print Screen 键位，也没有声明截图保存目录、命名规则或截图后编辑流程。因此底层命令存在，用户可直接使用的截图工作流尚未配置。
-
-### 4. 桌面监控与进程管理
-
-目前有 btop 终端监控工具，但没有图形化系统监视器。对 Niri 桌面而言这不是启动或运行的必要依赖；如果日常需要通过窗口查看 CPU、内存、磁盘和进程，可考虑单独增加 GUI 工具。
-
-## 可选项：不应未经确认就全部加入
-
-以下属于使用场景选择，不等同于基础系统缺陷：
-
-| 功能 | 当前情况 | 可选补充 |
+| 项目 | 当前配置 | 审查结论 |
 |---|---|---|
-| 打印 | 未配置 | CUPS、打印机管理器、网络发现 |
-| 扫描 | 未配置 | SANE、Simple Scan |
-| 音频路由图 | 有 Pavucontrol，缺少 PipeWire 图形路由编辑器 | qpwgraph 或 Helvum |
-| 截图标注 | 有 grim/slurp 命令，无完整快捷键工作流 | satty 或 swappy，配合 Niri 键位 |
-| 磁盘空间可视化 | 有 GParted、GNOME Disks，无目录占用分析器 | Filelight 或 Baobab |
-| Android MTP | 已启用 GVfs，但尚未验证实际设备发现与挂载 | 按需核验 GVfs MTP 后端及设备规则 |
-| 游戏控制器 | Steam 已启用，未单独审查蓝牙/USB 手柄映射 | 按实际手柄验证 SDL/Steam Input |
+| 启动介质 | 官方 graphical Calamares installation CD 模块；EFI / USB boot | 已有 |
+| 内核 | `pkgs.linuxPackages_latest` | 已有，跟随当前 nixpkgs 解析结果 |
+| 可再发行固件 | `hardware.enableRedistributableFirmware = true` | 已有 |
+| 图形栈 | `hardware.graphics.enable` 和 32-bit 支持 | 已有 |
+| ZFS | 当前强制关闭 | 与 latest 内核兼容性取舍一致 |
+| ROG 内核支持 | ROG 变体启用 asusd、asus-armoury | 已有，需实机验证 |
+| NVIDIA | ROG 变体启用稳定驱动、open kernel module、modesetting | 已有；PRIME/MUX 路由仍需按设备拓扑配置 |
+| SSD TRIM | NixOS `services.fstrim.enable` 默认开启，默认每周运行 | 已有，不需要重复添加 |
 
-不建议仅为补齐软件清单而安装完整 KDE/GNOME 桌面、第二套通知服务、第二套面板或重复的文件管理器。
+没有发现通用镜像缺少基本显卡固件或图形栈声明。目标设备的 Wi-Fi、声卡、亮度、休眠、NVIDIA 恢复等仍属于硬件实测项目，不能仅凭模块声明判定正常。
 
-## 后续运行时验证清单
+### 2. systemd、用户会话与桌面启动
 
-静态声明只能证明配置写入仓库，不能证明应用实际使用它。下一次 ISO 实机验证至少应覆盖：
+| 项目 | 当前配置 | 审查结论 |
+|---|---|---|
+| 默认启动目标 | greetd 模块将 systemd 默认目标设为 graphical.target | 已有 |
+| 登录会话 | greetd + niri-session | 已有 |
+| 图形回退 greeter | 本次改为 ReGreet | 原先使用文本界面，已修正 |
+| Niri systemd 环境 | `niri.enableDefaultPath = false` | 正确，保留 niri-session 导入的 PATH |
+| D-Bus | 由 NixOS 桌面与 Portal 模块集成 | 已有 |
+| Polkit | polkit + polkit-gnome user service | 已有 |
+| 密钥环 | GNOME Keyring + greetd PAM hook | 已有 |
+| Home Manager | 开机时激活 nixos 用户配置 | 已有 |
+| 持久化挂载 | greetd 等待 home/shared mount 尝试及 HM 激活 | 已有 |
 
-- [ ] Fooyin：Qt 文件选择器是否调用 GTK Portal；文件选择、目录选择和保存对话框分别检查。
-- [ ] GTK 应用：文件选择器、文件拖放、默认应用打开。
-- [ ] Thunar：USB 存储自动挂载、弹出、回收站、压缩与解压、图片/PDF/视频缩略图。
-- [ ] Qt 5 与 Qt 6：暗色样式、字体、图标、Fcitx5 输入、Portal 对话框。
-- [ ] 音频：蓝牙耳机、麦克风、应用音量、媒体键。
-- [ ] 显示：屏幕缩放、亮度、截图、外接显示器。
-- [ ] 持久化：更换 ISO 后，HOME 中的应用设置、浏览器数据、下载任务与桌面配置继续可用。
-- [ ] ROG：电池阈值、平台性能模式、NVIDIA 图形会话与休眠恢复。
+Niri 应通过 `niri-session` 启动，而不是直接运行 `niri`；前者负责导入会话环境并连接 systemd user session。当前配置符合 Niri 的 NixOS 集成建议。
+
+### 3. Wayland 桌面集成
+
+- Niri：主 Wayland compositor。
+- xwayland-satellite：XWayland 应用兼容。
+- XDG Desktop Portal：已启用 GTK 与 GNOME 两个后端，并为 Niri 指定默认实现。
+- FileChooser：指定 GTK 后端。
+- ScreenCast / Screenshot：由 GNOME Portal 后端提供，需实机验证屏幕共享和截图授权。
+- GTK/dconf：dconf 已启用。
+- Qt：NixOS Qt 模块已提供 qt5ct、qt6ct、Adwaita Qt 样式及插件发现；系统级配置将标准文件对话框委托给 Portal。
+- Fcitx5：NixOS Fcitx5 聚合包已包含 Qt 5、Qt 6 和 GTK 插件；Rime、Wayland frontend 与环境变量已配置。
+- Polkit Agent：通过 graphical-session.target 启动，避免依赖 shell 启动脚本。
+
+没有发现需要再安装第二套 compositor、状态栏、通知守护进程或第二套 Portal 的依据。
+
+### 4. 网络、音频、电源和设备管理
+
+| 子系统 | 当前配置 | 结论 |
+|---|---|---|
+| 网络 | NetworkManager | 已有 |
+| 音频服务 | PipeWire + WirePlumber | 已有 |
+| PulseAudio 兼容 | PipeWire Pulse | 已有 |
+| ALSA | 启用，含 32-bit 支持 | 已有 |
+| 实时调度 | RTKit | 已有 |
+| 蓝牙 | BlueZ + Blueman | 已有 |
+| 电池状态 | UPower | 已有 |
+| 通用电源策略 | power-profiles-daemon | 通用版启用 |
+| ROG 电源策略 | ROG 版关闭 power-profiles-daemon，交由 asusd 管理 | 避免双重管理 |
+| 可移动磁盘 | UDisks2 + GVFS | 已有 |
+| SSD TRIM | NixOS 默认每周定时任务 | 已有 |
+
+NetworkManager、PipeWire、BlueZ、UPower、UDisks2 等已覆盖普通笔记本桌面所需的核心服务。没有必要为了“完整”再并行启用传统 PulseAudio、另一套网络管理器或 TLP；尤其 ROG 版不应让 TLP / power-profiles-daemon 与 asusd 同时控制平台功耗策略。
+
+### 5. 持久化 HOME 与启动顺序
+
+当前设计顺序为：
+
+1. systemd 尝试挂载可选 `/home` 与 `/shared`。
+2. Home Manager 在 HOME 挂载尝试之后激活。
+3. greetd 等待挂载尝试和 Home Manager 激活。
+4. greetd 启动 Niri 用户会话。
+5. Niri 启动 Noctalia、swayidle，并触发 XDG autostart 目标。
+
+挂载使用 `nofail` 和 5 秒设备超时；磁盘不存在时不应阻止系统继续启动。这里的关键验收条件是：HOME 盘存在时绝不能在挂载前运行 HM 并向临时 HOME 写配置；HOME 盘不存在时系统仍能进入临时会话。
+
+## 开机自动启动审查
+
+### 系统级服务
+
+| 服务 | 启动方式 | 判断 |
+|---|---|---|
+| greetd | graphical.target | 必需 |
+| NetworkManager | 系统服务 | 必需 |
+| PipeWire / WirePlumber | 用户音频会话 | 必需 |
+| Bluetooth / UPower / UDisks2 | 系统服务或 D-Bus 激活 | 桌面基础设施 |
+| Jackett | 系统服务，开机启动 | 应用级后台服务，不属于系统基础设施 |
+| FlareSolverr | 系统服务，开机启动 | 应用级后台服务，不属于系统基础设施 |
+| asusd | ROG 版系统服务 | ROG 必需 |
+| 电池上限 / 键盘灯 | ROG 版 oneshot，multi-user.target | 按当前硬件偏好执行 |
+
+Jackett 和 FlareSolverr 当前是开机启动的常驻应用服务。它们不是 Niri 桌面正常运行的依赖；是否继续开机启动，应按是否需要 qBittorrent 搜索后台能力决定。本次保留现有行为，不擅自改变下载工作流。
+
+### 用户会话级服务
+
+| 项目 | 启动方式 | 判断 |
+|---|---|---|
+| Noctalia | Niri `spawn-at-startup` | 必需；HM systemd 自动启动已关闭，避免重复 |
+| swayidle | Niri `spawn-at-startup` | 必需 |
+| Fcitx5 | NixOS 输入法模块 / XDG autostart | 必需 |
+| Polkit GNOME Agent | graphical-session.target | 必需 |
+| KDE Connect | Home Manager user service | 用户功能，按需保留 |
+| Thunar 设置初始化 | graphical-session.target oneshot | 一次性用户配置 |
+
+Clash Mi、ROG Control Center 和一般 GUI 应用没有配置为桌面登录时自动启动；这符合按需启动原则。
+
+## 本轮确认与修复
+
+- [x] 将文本模式 tuigreet 回退界面替换为 ReGreet 图形界面。
+- [x] 保留正常自动进入 Niri 的行为。
+- [x] 移除 `useTextGreeter = true` 引起的文本 TTY 专用配置。
+- [x] 移除重复声明的 greeter 用户和组。
+- [x] 保留正确的 niri-session / systemd user PATH 集成。
+- [x] 核对 Qt、Fcitx5、Portal、Polkit、Keyring、音频、网络、电源、可移动存储和 TRIM，没有为了凑清单重复安装组件。
+
+## 新 ISO 实机验收
+
+- [ ] 冷启动：观察是否仍出现命令行界面或明显 VT 闪烁。
+- [ ] 检查 `systemctl status greetd` 和 `journalctl -b -u greetd`。
+- [ ] 检查 `journalctl --user -b -u niri` 与 `systemctl --user is-active graphical-session.target`。
+- [ ] 验证 Niri 正常退出后显示 ReGreet，而不是回到命令行。
+- [ ] 验证 HOME 盘缺失时仍能启动；盘存在时 HM 在挂载后执行。
+- [ ] 验证 Noctalia、Fcitx5、Polkit Agent、Portal 和 KDE Connect 各启动一次，没有重复进程。
+- [ ] ROG 版验证 asusd、充电上限、键盘灯、NVIDIA 驱动和休眠恢复。
 
 ## 审查结论
 
-仓库并不是“缺少大量基础桌面依赖”的状态：图形会话、文件管理、存储、音频、蓝牙、中文输入、媒体、办公和开发环境已经覆盖得相当广。当前更明显的问题是**少数完整桌面工作流没有接起来**，例如 Qt 标准文件对话框、截图快捷键、打印和扫描。
+当前基础设施总体覆盖完整。最明确的启动体验问题不是缺少一个大型桌面环境，而是原配置主动选择了文本 greeter，并为它启用了文本 TTY 模式。本次保留自动登录，改用图形化 ReGreet 作为失败回退界面。
 
-本次只直接修复可由现有配置明确支持的 Qt Portal 默认设置；打印、扫描等硬件与服务型功能列为待决项，避免在没有实际需求时增加常驻服务和 ISO 体积。
+另一个需要明确记录的长期设计约束是：该镜像仍使用无密码自动登录和免密码 sudo 的 Live 用户策略。它适合可信物理环境中的个人设备，但不等同于安全的多用户安装系统。

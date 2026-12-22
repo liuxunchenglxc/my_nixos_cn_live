@@ -143,6 +143,16 @@ Jackett 和 FlareSolverr 当前是开机启动的常驻应用服务。它们不�
 
 Clash Mi、ROG Control Center 和一般 GUI 应用没有配置为桌面登录时自动启动；这符合按需启动原则。
 
+## 未启用但不应直接判定为缺失的服务
+
+- **Plymouth**：当前没有配置启动动画。它可以遮蔽内核和 systemd 启动阶段的控制台切换，但不是桌面会话的运行依赖。本次先修正文本 greeter；如果实机仍有明显启动画面闪烁，再单独评估 Plymouth 与目标机器 KMS/NVIDIA 的兼容性。
+- **fwupd**：当前没有启用固件更新守护进程。它对支持 LVFS 的设备有价值，但固件覆盖率依赖具体机型和厂商；应先检查目标 ASUS 型号的设备支持，再决定是否加入。
+- **Avahi / mDNS**：当前没有启用局域网服务发现。NetworkManager 的基本联网和 DNS 不依赖 Avahi；只有需要自动发现局域网打印机、共享服务或其他 mDNS 设备时才需要。
+- **systemd-resolved**：没有单独启用。当前由 NetworkManager 负责连接和 DNS 管理，不构成 DNS 服务缺失。
+- **传统 Xorg Display Manager / 完整 GNOME 或 KDE 桌面**：当前明确采用 Niri + greetd，不需要再叠加 GDM/SDDM 或另一套桌面会话。
+
+这些项目应按硬件支持和实际工作流决定，不应仅因其他发行版默认启用就全部加入。
+
 ## 本轮确认与修复
 
 - [x] 将文本模式 tuigreet 回退界面替换为 ReGreet 图形界面。

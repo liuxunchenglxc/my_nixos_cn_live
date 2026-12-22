@@ -1,5 +1,12 @@
 { config, pkgs, ... }:
 {
+  # Enable Qt 5/6 plugin discovery and provide a consistent dark widget style.
+  qt = {
+    enable = true;
+    platformTheme = "qt5ct";
+    style = "adwaita-dark";
+  };
+
   programs.niri.enable = true;
   systemd.user.services.niri.enableDefaultPath = false;
 

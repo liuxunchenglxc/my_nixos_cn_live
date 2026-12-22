@@ -233,7 +233,7 @@ jobs:
           test -d result/iso
           mapfile -t images < <(find -L result/iso -maxdepth 1 -type f -name '*.iso' -print)
           if [[ ${#images[@]} -ne 1 ]]; then
-            printf 'Expected exactly one ISO, found %s\\n' "${#images[@]}" >&2
+            printf 'Expected exactly one ISO, found %s\n' "${#images[@]}" >&2
             find -L result -maxdepth 3 -type f -print >&2
             exit 1
           fi

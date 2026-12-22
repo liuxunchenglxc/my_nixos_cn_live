@@ -269,7 +269,20 @@ home/niri/config.kdl           Niri 键位与启动项
 - 15 分钟无操作自动锁屏。
 - 系统休眠前自动锁屏。
 
-### 10. ASUS / ROG 专属配置
+### 10. 持久化存储
+
+个人使用的 Live SSD 预留两个可选数据分区，系统按 UUID 自动挂载：
+
+| 卷标 | 文件系统 | UUID | 挂载点 |
+|---|---|---|---|
+| HOME | ext4 | `53fdb4c5-0702-4ccf-b25c-ba6c8c9f1bb8` | `/home` |
+| SHARED | NTFS3 | `6E2251F456626BE6` | `/shared` |
+
+Live 用户固定为 UID 1000、主组 GID 100（`users`），与 HOME 分区中的文件所有权一致。HOME 在 Home Manager 激活和 greetd 图形登录之前尝试挂载；SHARED 也在图形会话启动前尝试挂载。两个分区均为可选设备，未连接时系统仍可启动并使用 Live 环境的临时家目录。重新格式化任一分区后，需要同步更新 `modules/core/persistent-storage.nix` 中的 UUID。
+
+SHARED 用于 Windows/Linux 之间的数据交换。使用 Linux 写入前，请先在 Windows 中完整关机，避免快速启动或休眠状态留下未完成的 NTFS 写入。
+
+### 11. ASUS / ROG 专属配置
 
 仅在 ROG 版本中启用：
 

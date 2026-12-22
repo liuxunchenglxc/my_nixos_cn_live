@@ -8,7 +8,7 @@
 
 ## 系统完整性审查
 
-当前主力桌面完整性审查及待决功能见 [PRIMARY-DESKTOP-AUDIT.md](docs/PRIMARY-DESKTOP-AUDIT.md)。其中区分了已经配置的基础设施、确认缺失的桌面功能，以及需要根据实际使用决定是否加入的可选组件。
+当前系统基础设施、启动链路、自动启动服务及实机验收清单见 [PRIMARY-DESKTOP-AUDIT.md](docs/PRIMARY-DESKTOP-AUDIT.md)。
 
 ## 已知问题
 

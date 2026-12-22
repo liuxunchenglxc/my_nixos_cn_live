@@ -211,21 +211,63 @@ jobs:
 
       # This experiment-only PR check builds the initrd, not the full ISO.
       # The full image build remains disabled for pull_request events.
-      - name: Build only the experimental initrd
+      - name: Build and QEMU-test only the experimental initrd
         if: github.event_name == 'pull_request' && github.head_ref == 'experiment/iso-loopback'
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t outputs < <(nix build .#nixosConfigurations.cnLiveRog.config.system.build.initialRamdisk --no-link --print-out-paths -L)
-          if [[ ${#outputs[@]} -ne 1 ]]; then
-            printf 'Expected one initrd output, found %s\\n' "${#outputs[@]}" >&2
+
+          mapfile -t initrd_outputs < <(nix build .#nixosConfigurations.cnLiveRogLoopbackTest.config.system.build.initialRamdisk --no-link --print-out-paths -L)
+          mapfile -t kernel_outputs < <(nix build .#nixosConfigurations.cnLiveRogLoopbackTest.config.system.build.kernel --no-link --print-out-paths -L)
+          if [[ ${#initrd_outputs[@]} -ne 1 || ${#kernel_outputs[@]} -ne 1 ]]; then
+            echo "Expected one kernel and one initrd output" >&2
             exit 1
           fi
-          initrd="${outputs[0]}"
-          echo "Built initrd: $initrd"
-          file "$initrd"
-          ls -lh "$initrd"
 
+          initrd="${initrd_outputs[0]}/initrd"
+          kernel="${kernel_outputs[0]}/bzImage"
+          test -f "$initrd"
+          test -f "$kernel"
+          ls -lh "$initrd" "$kernel"
+
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 genisoimage e2fsprogs
+
+          test_root="$RUNNER_TEMP/loopback-iso-root"
+          image_root="$RUNNER_TEMP/iso-storage-image"
+          mount_point="$RUNNER_TEMP/iso-storage-mount"
+          disk_image="$RUNNER_TEMP/iso-storage.img"
+          qemu_log="$RUNNER_TEMP/iso-loopback-qemu.log"
+          mkdir -p "$test_root" "$mount_point"
+          printf 'ISO_LOOPBACK_SMOKE_OK\\n' > "$test_root/marker"
+          genisoimage -quiet -R -J -o "$RUNNER_TEMP/nixos-loopback-test.iso" "$test_root"
+
+          truncate -s 256M "$disk_image"
+          mkfs.ext4 -F -L ISO_STORAGE "$disk_image"
+          sudo mount -o loop "$disk_image" "$mount_point"
+          sudo cp "$RUNNER_TEMP/nixos-loopback-test.iso" "$mount_point/nixos-loopback-test.iso"
+          sync
+          sudo umount "$mount_point"
+
+          set +e
+          timeout 90s qemu-system-x86_64 \\
+            -machine pc,accel=tcg -cpu max -m 2048 -smp 2 \\
+            -kernel "$kernel" \\
+            -initrd "$initrd" \\
+            -append "root=fstab console=ttyS0,115200n8 findiso=/nixos-loopback-test.iso iso-loopback-smoke-test rd.systemd.show_status=1 rd.systemd.log_level=info" \\
+            -drive "file=$disk_image,if=none,id=iso-storage,format=raw" \\
+            -device virtio-scsi-pci,id=scsi0 \\
+            -device scsi-hd,drive=iso-storage \\
+            -display none -serial "file:$qemu_log" -monitor none -no-reboot
+          qemu_status=$?
+          set -e
+
+          cat "$qemu_log"
+          if ! grep -q 'ISO_LOOPBACK_QEMU_TEST_OK' "$qemu_log"; then
+            echo "QEMU did not confirm a loop-backed /iso mount (exit=$qemu_status)" >&2
+            exit 1
+          fi
+          echo "QEMU confirmed that ISO_STORAGE was mounted and the ISO file was mounted through a loop device."
       - name: Build ISO and prepare source release bundle
         if: steps.mode.outputs.build_iso == 'true'
         id: package

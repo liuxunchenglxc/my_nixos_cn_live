@@ -131,13 +131,13 @@ path = Path(sys.argv[1])
 data = path.read_bytes()
 include = b"#include <QFileInfo>"
 if include not in data:
-    bom = b"\\xef\\xbb\\xbf" if data.startswith(b"\\xef\\xbb\\xbf") else b""
+    bom = b"\xef\xbb\xbf" if data.startswith(b"\xef\xbb\xbf") else b""
     source = data[len(bom):]
-    newline = source.find(b"\\n")
+    newline = source.find(b"\n")
     if newline < 0:
-        source = source + b"\\n"
+        source = source + b"\n"
         newline = len(source) - 1
-    source = source[:newline + 1] + include + b"\\n" + source[newline + 1:]
+    source = source[:newline + 1] + include + b"\n" + source[newline + 1:]
     path.write_bytes(bom + source)
 PY
     '';

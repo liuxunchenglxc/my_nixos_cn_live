@@ -4,6 +4,7 @@
     (modulesPath + "/installer/cd-dvd/installation-cd-graphical-calamares.nix")
 
     ../modules/core/base.nix
+    ../modules/boot/iso-loopback.nix
     ../modules/core/locale.nix
     ../modules/core/fonts.nix
     ../modules/core/alibaba-puhuiti.nix

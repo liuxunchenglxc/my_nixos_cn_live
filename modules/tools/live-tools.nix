@@ -119,13 +119,27 @@ PY
   };
 
   # pdf4qt 1.5.2 uses QFileInfo in pdfitemmodels.cpp but omits its
-  # defining Qt header. Add the missing include locally until upstream fixes it.
+  # defining Qt header. Preserve the source file's UTF-8 BOM when adding it.
   pdf4qtWithQFileInfoFix = pkgs.pdf4qt.overrideAttrs (old: {
     postPatch = (old.postPatch or "") + ''
       source_file="Pdf4QtLibWidgets/sources/pdfitemmodels.cpp"
-      if ! grep -q '^#include <QFileInfo>' "$source_file"; then
-        sed -i '1i#include <QFileInfo>' "$source_file"
-      fi
+      ${pkgs.python3}/bin/python3 - "$source_file" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+data = path.read_bytes()
+include = b"#include <QFileInfo>"
+if include not in data:
+    bom = b"\xef\xbb\xbf" if data.startswith(b"\xef\xbb\xbf") else b""
+    source = data[len(bom):]
+    newline = source.find(b"\n")
+    if newline < 0:
+        source = source + b"\n"
+        newline = len(source) - 1
+    source = source[:newline + 1] + include + b"\n" + source[newline + 1:]
+    path.write_bytes(bom + source)
+PY
     '';
   });
 

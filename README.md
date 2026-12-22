@@ -57,6 +57,13 @@
 
 ISO 构建完成后，workflow 会将镜像上传到 BuzzHeavier，并把下载链接写入本次 Actions run 的 Summary。原有 GitHub Actions Artifact 仍会保留 30 天，作为备用下载方式。
 
+ISO 文件名会在原始 variant、commit 和架构信息前加入可排序的构建时间戳，例如：
+
+`nixos-cn-live-rog-73877696-26122303-9522ea7-x86_64.iso`
+
+其中 `26122303` 表示新加坡时间 2026-12-23 03 时开始构建；前面的 `73877696` 是对每一位数字执行 `9 - digit` 得到的补数。由于 Ventoy 默认按文件名升序排列，越新的构建反转时间戳越小，因此会排在前面。时间戳在 `nix build` 开始前生成一次，并在 Artifact、SHA256SUMS 和 BuzzHeavier 上传中保持一致。
+
+
 首次使用前，在仓库 **Settings → Secrets and variables → Actions → Repository secrets** 中配置：
 
 - `BUZZHEAVIER_ID`：BuzzHeavier 账户 ID（作为 Bearer Token 使用）。

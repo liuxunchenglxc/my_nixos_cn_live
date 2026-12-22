@@ -1,6 +1,11 @@
 // Niri + Noctalia configuration.
 // Keys and IPC calls follow the upstream Noctalia Niri integration guide.
 
+// Use an explicit scale instead of Niri's automatically selected default.
+output "eDP-1" {
+  scale 1.5
+}
+
 input {
   keyboard {
     xkb {

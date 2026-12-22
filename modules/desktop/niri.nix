@@ -1,5 +1,15 @@
 { config, pkgs, ... }:
 {
+  # Enable NixOS' Qt theme integration for Qt 5/6 applications.
+  # Use the Adwaita dark style by default; qt5ct/qt6ct provide the
+  # platform-theme settings interfaces, while the NixOS module also
+  # exposes the Qt plugin directories to applications in the system profile.
+  qt = {
+    enable = true;
+    platformTheme = "qt5ct";
+    style = "adwaita-dark";
+  };
+
   programs.niri.enable = true;
   systemd.user.services.niri.enableDefaultPath = false;
 

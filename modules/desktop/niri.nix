@@ -88,5 +88,6 @@
     xwayland-satellite
     swaylock
     swayidle
+    mission-center
   ];
 }

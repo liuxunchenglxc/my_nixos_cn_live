@@ -7,6 +7,7 @@ let
   # This LiveCD has one interactive account, defined by home/default.nix.
   qbtUser = "nixos";
   qbtHome = "/home/nixos";
+  jackettDataDir = "${qbtHome}/.local/share/jackett";
 
   fdmPackage = (pkgs.callPackage "${inputs.fdm}/freedownloadmanager.nix" { }).overrideAttrs (_: {
     version = "6.36.0";
@@ -32,6 +33,24 @@ let
 
 in
 {
+  # Jackett's state belongs on the persistent HOME volume, not the ephemeral
+  # Live system's /var/lib. The service recreates the directory after HOME is
+  # mounted because systemd-tmpfiles may have run before the removable volume.
+  services.jackett.dataDir = jackettDataDir;
+
+  systemd.services.jackett = lib.mkIf jackettCfg.enable {
+    wants = [ "home.mount" ];
+    after = [ "home.mount" ];
+    serviceConfig = {
+      # Run this one preparation command as root; Jackett itself remains the
+      # unprivileged jackett user. Allow writes only beneath the shared parent.
+      ExecStartPre = lib.mkBefore [
+        "+${pkgs.coreutils}/bin/install -d -o ${jackettCfg.user} -g ${jackettCfg.group} -m 0700 ${jackettDataDir}"
+      ];
+      ReadWritePaths = lib.mkForce [ "${qbtHome}/.local/share" ];
+    };
+  };
+
   # Python is also required by qBittorrent's search-plugin runner.
   environment.systemPackages = [ fdmPackage pkgs.python3 ];
 
@@ -45,8 +64,8 @@ in
   # Read Jackett's generated API key and configure qBittorrent's local plugin.
   systemd.services.jackett-qbittorrent-bootstrap = lib.mkIf jackettCfg.enable {
     description = "Configure Jackett, FlareSolverr and qBittorrent search integration";
-    wants = [ "jackett.service" ] ++ lib.optional flaresolverrEnabled "flaresolverr.service";
-    after = [ "jackett.service" ] ++ lib.optional flaresolverrEnabled "flaresolverr.service";
+    wants = [ "home.mount" "jackett.service" ] ++ lib.optional flaresolverrEnabled "flaresolverr.service";
+    after = [ "home.mount" "jackett.service" ] ++ lib.optional flaresolverrEnabled "flaresolverr.service";
     environment = {
       JACKETT_DATA_DIR = jackettCfg.dataDir;
       JACKETT_URL = "http://127.0.0.1:${toString jackettCfg.port}";

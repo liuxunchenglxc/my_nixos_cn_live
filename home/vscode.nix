@@ -58,13 +58,29 @@ in
 
       mkdir -p "$config_dir"
 
-      if [ -L "$settings" ] || [ ! -e "$settings" ]; then
+      if [ -L "$settings" ]; then
+        tmp="$settings.migrate.$BASHPID"
+        if [ -r "$settings" ]; then
+          cp -L "$settings" "$tmp"
+        else
+          cp ${vscodeSettingsFile} "$tmp"
+        fi
         rm -f "$settings"
+        mv "$tmp" "$settings"
+      elif [ ! -e "$settings" ]; then
         cp ${vscodeSettingsFile} "$settings"
       fi
 
-      if [ -L "$stylesheet" ] || [ ! -e "$stylesheet" ]; then
+      if [ -L "$stylesheet" ]; then
+        tmp="$stylesheet.migrate.$BASHPID"
+        if [ -r "$stylesheet" ]; then
+          cp -L "$stylesheet" "$tmp"
+        else
+          cp ${inputs.vscode-markdown-style}/morandi-vscode.css "$tmp"
+        fi
         rm -f "$stylesheet"
+        mv "$tmp" "$stylesheet"
+      elif [ ! -e "$stylesheet" ]; then
         cp ${inputs.vscode-markdown-style}/morandi-vscode.css "$stylesheet"
       fi
 

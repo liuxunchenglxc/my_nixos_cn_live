@@ -36,7 +36,7 @@ in
       iso_path=""
       for arg in $(cat /proc/cmdline); do
         case "$arg" in
-          findiso=*) iso_path="${arg#findiso=}" ;;
+          findiso=*) iso_path="''${arg#findiso=}" ;;
         esac
       done
 
@@ -55,7 +55,7 @@ in
 
       if [ -n "$iso_path" ]; then
         case "$iso_path" in
-          /*) relative_path="${iso_path#/}" ;;
+          /*) relative_path="''${iso_path#/}" ;;
           *)
             echo "findiso must be an absolute path within ISO_STORAGE: $iso_path" >&2
             exit 1

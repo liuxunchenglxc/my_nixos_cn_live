@@ -209,6 +209,23 @@ jobs:
       - name: Validate Niri configuration
         run: nix build .#checks.x86_64-linux.niri-config -L
 
+      # This experiment-only PR check builds the initrd, not the full ISO.
+      # The full image build remains disabled for pull_request events.
+      - name: Build only the experimental initrd
+        if: github.event_name == 'pull_request' && github.head_ref == 'experiment/iso-loopback'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t outputs < <(nix build .#nixosConfigurations.cnLiveRog.config.system.build.initialRamdisk --no-link --print-out-paths -L)
+          if [[ ${#outputs[@]} -ne 1 ]]; then
+            printf 'Expected one initrd output, found %s\\n' "${#outputs[@]}" >&2
+            exit 1
+          fi
+          initrd="${outputs[0]}"
+          echo "Built initrd: $initrd"
+          file "$initrd"
+          ls -lh "$initrd"
+
       - name: Build ISO and prepare source release bundle
         if: steps.mode.outputs.build_iso == 'true'
         id: package

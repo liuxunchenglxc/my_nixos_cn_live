@@ -75,7 +75,7 @@
     let
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; };
-      mkLive = { asusSupport ? false }:
+      mkLive = { asusSupport ? false, extraModules ? [ ] }:
         nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = {
@@ -94,12 +94,18 @@
               nixosCn.hardware.asus.enable = lib.mkForce asusSupport;
               nixosCn.hardware.nvidia.enable = lib.mkForce asusSupport;
             })
-          ];
+          ] ++ extraModules;
         };
     in {
       nixosConfigurations = {
         cnLive = mkLive { };
         cnLiveRog = mkLive { asusSupport = true; };
+        # QEMU-only configuration: adds a one-shot initrd test service. It is
+        # never used to produce a distributable ISO.
+        cnLiveRogLoopbackTest = mkLive {
+          asusSupport = true;
+          extraModules = [ ./modules/boot/iso-loopback-smoke-test.nix ];
+        };
       };
 
       checks.${system}.niri-config = pkgs.runCommand "niri-config-validated" {

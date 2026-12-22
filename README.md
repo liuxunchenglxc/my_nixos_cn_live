@@ -1,12 +1,14 @@
 # NixOS CN Live
 
-**中文优先的个人向的 NixOS Live ISO**
+**中文优先、面向个人日常使用的 NixOS 桌面环境**
 
-这个仓库的目标通过 GitHub Actions 在云端把系统、桌面、中文输入法、常用工具和运行时依赖构建进一个可启动 ISO。下载 ISO 后，Live 桌面中的主要软件不需要在启动时从 GitHub 下载。
+本项目通过 GitHub Actions 构建可启动的 NixOS Live ISO，并以 SSD 上的 ISO 启动、独立持久化 HOME 与 SHARED 分区的方式作为个人主力桌面环境。它不再只是临时救援或备份系统：桌面应用、中文输入、开发工具、硬件支持和用户配置都按长期日常使用的要求维护。
 
-常见的配置会按照个人习惯提前写入文件进行自动化配置。本ISO预置应用会越来越多，因为本来就没打算作为基础安装镜像来构建。
+系统根文件系统仍来自 ISO；用户数据和可写应用配置保存在独立的持久化 HOME 分区。更换 ISO 时，持久化 HOME 中的用户文件和应用配置继续保留。相关挂载和启动顺序见 `modules/core/persistent-storage.nix`。
 
-目前还未有稳定的构建，存在未配置的常用应用或未正常运行的应用。
+## 系统完整性审查
+
+当前系统基础设施、启动链路、自动启动服务及实机验收清单见 [PRIMARY-DESKTOP-AUDIT.md](docs/PRIMARY-DESKTOP-AUDIT.md)。
 
 ## 已知问题
 

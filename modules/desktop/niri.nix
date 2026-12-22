@@ -7,32 +7,44 @@
     style = "adwaita-dark";
   };
 
+  # Qt's own QFileDialog is separate from the XDG FileChooser portal. Tell
+  # qt5ct/qt6ct to delegate standard dialogs to the portal so supported Qt
+  # applications use the same GTK-backed chooser as other desktop clients.
+  # These /etc/xdg defaults remain user-overridable in ~/.config/qt{5,6}ct.
+  environment.etc."xdg/qt5ct/qt5ct.conf".text = ''
+    [Appearance]
+    standard_dialogs=xdgdesktopportal
+  '';
+  environment.etc."xdg/qt6ct/qt6ct.conf".text = ''
+    [Appearance]
+    standard_dialogs=xdgdesktopportal
+  '';
+
   programs.niri.enable = true;
+  # Niri's systemd user service must inherit the environment imported by
+  # niri-session rather than having NixOS replace it with a stripped PATH.
   systemd.user.services.niri.enableDefaultPath = false;
 
-  users.groups.greeter = { };
-  users.users.greeter = {
-    isSystemUser = true;
-    group = "greeter";
-    home = "/var/lib/greeter";
-    createHome = true;
+  # Keep automatic login into the normal Niri session. ReGreet is the
+  # graphical recovery/login screen if that session exits; unlike tuigreet,
+  # it does not expose a text-mode prompt during the VT handoff.
+  services.displayManager.regreet = {
+    enable = true;
+    theme.name = "Adwaita-dark";
+    font = {
+      package = pkgs.sarasa-gothic;
+      name = "Sarasa UI SC";
+      size = 14;
+    };
+    iconTheme.name = "Adwaita";
+    cursorTheme.name = "Adwaita";
   };
 
   services.greetd = {
     enable = true;
-    # tuigreet is a text-mode greeter; the NixOS module wires stdin/stdout to tty1.
-    useTextGreeter = true;
-    settings = {
-      # Log directly into the live desktop. If the session is closed, return to
-      # a text greeter rather than silently starting another desktop session.
-      initial_session = {
-        command = "${config.programs.niri.package}/bin/niri-session";
-        user = "nixos";
-      };
-      default_session = {
-        command = "${pkgs.tuigreet}/bin/tuigreet --time --remember --remember-session --cmd niri-session";
-        user = "greeter";
-      };
+    settings.initial_session = {
+      command = "${config.programs.niri.package}/bin/niri-session";
+      user = "nixos";
     };
   };
 
@@ -76,5 +88,6 @@
     xwayland-satellite
     swaylock
     swayidle
+    mission-center
   ];
 }

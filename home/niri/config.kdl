@@ -28,7 +28,10 @@ layout {
 // Noctalia provides the panel, launcher, notifications, tray and control center.
 // Do not also autostart Waybar or Mako in this profile.
 spawn-at-startup "noctalia"
-spawn-at-startup "fcitx5" "-d"
+
+// Fcitx5 is managed by NixOS i18n.inputMethod. Niri's systemd session starts
+// xdg-desktop-autostart.target after the compositor is ready, so a second
+// spawn-at-startup entry would launch a duplicate Fcitx5 daemon.
 spawn-at-startup "swayidle" "-w" "timeout" "900" "swaylock -f -c 1e1e2e" "before-sleep" "swaylock -f -c 1e1e2e"
 
 window-rule {

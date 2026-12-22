@@ -118,6 +118,17 @@ PY
     '';
   };
 
+  # pdf4qt 1.5.2 uses QFileInfo in pdfitemmodels.cpp but omits its
+  # defining Qt header. Add the missing include locally until upstream fixes it.
+  pdf4qtWithQFileInfoFix = pkgs.pdf4qt.overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      source_file="Pdf4QtLibWidgets/sources/pdfitemmodels.cpp"
+      if ! grep -q '^#include <QFileInfo>' "$source_file"; then
+        sed -i '1i#include <QFileInfo>' "$source_file"
+      fi
+    '';
+  });
+
   # Keep Nixpkgs' camera fix and Wayland screen-share hook. Force the Qt
   # client onto XWayland/XCB; leave XDG_SESSION_TYPE=wayland so the upstream
   # wrapper still loads its share hook. GLVND selects the EGL vendor normally.
@@ -169,7 +180,7 @@ in
     wpsofficeWithFcitx
 
     # PDF tools
-    pdf4qt
+    pdf4qtWithQFileInfoFix
     pdfarranger
     kdePackages.okular
 

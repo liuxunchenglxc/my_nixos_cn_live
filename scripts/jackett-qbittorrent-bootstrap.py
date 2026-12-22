@@ -156,6 +156,23 @@ def update_flaresolverr_url() -> None:
     raise RuntimeError(f"Jackett did not apply the FlareSolverr URL: {last_error}")
 
 
+def is_qbittorrent_running(uid: int) -> bool:
+    """Avoid replacing qBittorrent's live settings file while its process is active."""
+    for process in Path("/proc").iterdir():
+        if not process.name.isdigit():
+            continue
+        try:
+            if process.stat().st_uid != uid:
+                continue
+            command = (process / "cmdline").read_bytes().replace(b"\0", b" ").lower()
+            comm = (process / "comm").read_text(encoding="utf-8").strip().lower()
+            if "qbittorrent" in comm or b"qbittorrent" in command:
+                return True
+        except (FileNotFoundError, PermissionError, ProcessLookupError):
+            continue
+    return False
+
+
 def set_qbittorrent_search_enabled(uid: int, gid: int) -> None:
     """Enable QSettings key Preferences/Search/SearchEnabled in Qt's INI file."""
     ensure_owned_directory(QBT_HOME / ".config", uid, gid)
@@ -195,7 +212,17 @@ def set_qbittorrent_search_enabled(uid: int, gid: int) -> None:
         output.extend(["[Preferences]", r"Search\SearchEnabled=true"])
 
     content = ("\n".join(output).rstrip() + "\n").encode("utf-8")
+    if QBT_CONFIG_FILE.exists() and QBT_CONFIG_FILE.read_bytes() == content:
+        print("qBittorrent: search is already enabled; settings file unchanged.")
+        return
+    if is_qbittorrent_running(uid):
+        print(
+            "qBittorrent: settings need an update, but the application is running; "
+            "deferring the write until the next bootstrap."
+        )
+        return
     atomic_write(QBT_CONFIG_FILE, content, 0o600, uid, gid)
+    print("qBittorrent: enabled search in the user configuration.")
 
 
 def drop_privileges(user_name: str) -> None:

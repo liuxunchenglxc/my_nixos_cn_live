@@ -7,6 +7,19 @@
     style = "adwaita-dark";
   };
 
+  # Qt's own QFileDialog is separate from the XDG FileChooser portal. Tell
+  # qt5ct/qt6ct to delegate standard dialogs to the portal so supported Qt
+  # applications use the same GTK-backed chooser as other desktop clients.
+  # These /etc/xdg defaults remain user-overridable in ~/.config/qt{5,6}ct.
+  environment.etc."xdg/qt5ct/qt5ct.conf".text = ''
+    [Appearance]
+    standard_dialogs=xdgdesktopportal
+  '';
+  environment.etc."xdg/qt6ct/qt6ct.conf".text = ''
+    [Appearance]
+    standard_dialogs=xdgdesktopportal
+  '';
+
   programs.niri.enable = true;
   systemd.user.services.niri.enableDefaultPath = false;
 

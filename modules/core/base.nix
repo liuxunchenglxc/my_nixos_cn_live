@@ -30,6 +30,8 @@
   hardware.graphics.enable32Bit = true;
 
   users.users.nixos = {
+    uid = 1000;
+    group = "users";
     isNormalUser = true;
     description = "NixOS CN Live";
     extraGroups = [ "wheel" "networkmanager" "video" "audio" "input" ];

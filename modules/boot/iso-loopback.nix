@@ -21,6 +21,7 @@ in
     description = "Select the NixOS CN Live ISO image";
     requiredBy = [ isoMountUnit ];
     before = [ isoMountUnit ];
+    after = [ "systemd-modules-load.service" ];
 
     serviceConfig.Type = "oneshot";
     path = [

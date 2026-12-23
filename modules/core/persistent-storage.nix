@@ -13,7 +13,7 @@ let
 
     state_dir=/home/.nixos-cn-live
     hash_file="$state_dir/nixos.password-hash"
-    mode="${1:-restore}"
+    mode="''${1:-restore}"
 
     # The HOME volume is optional. Never write credentials to the temporary
     # root filesystem when the persistent volume is absent.
@@ -46,7 +46,7 @@ let
     # password is read or handled by this service.
     ${pkgs.coreutils}/bin/install -d -m 0700 -o 0 -g 0 "$state_dir"
     umask 077
-    printf '%s\\n' "$current_hash" > "$hash_file.tmp"
+    printf '%s\n' "$current_hash" > "$hash_file.tmp"
     ${pkgs.coreutils}/bin/mv -f "$hash_file.tmp" "$hash_file"
     ${pkgs.coreutils}/bin/chown 0:0 "$hash_file"
     ${pkgs.coreutils}/bin/chmod 0600 "$hash_file"

@@ -1,10 +1,56 @@
-{ lib, ... }:
+{ lib, pkgs, ... }:
 
 let
   # These UUIDs identify the removable ZHITA SSD volumes.
   # Update them if either filesystem is recreated.
   homeUuid = "53fdb4c5-0702-4ccf-b25c-ba6c8c9f1bb8";
   sharedUuid = "6E2251F456626BE6";
+
+  # Persist only the Live user's password hash, not the complete /etc/shadow.
+  # The file is root-readable only and lives on the optional persistent HOME.
+  persistLivePasswordHash = pkgs.writeShellScript "persist-live-password-hash" ''
+    set -eu
+
+    state_dir=/home/.nixos-cn-live
+    hash_file="$state_dir/nixos.password-hash"
+    mode="''${1:-restore}"
+
+    # The HOME volume is optional. Never write credentials to the temporary
+    # root filesystem when the persistent volume is absent.
+    if ! ${pkgs.systemd}/bin/systemctl is-active --quiet home.mount; then
+      exit 0
+    fi
+
+    current_hash="$(${pkgs.gawk}/bin/awk -F: '$1 == "nixos" { print $2; exit }' /etc/shadow)"
+
+    if [ "$mode" = "restore" ] && [ -r "$hash_file" ]; then
+      saved_hash=""
+      IFS= read -r saved_hash < "$hash_file" || true
+
+      if [ "$saved_hash" != "$current_hash" ]; then
+        ${pkgs.shadow}/bin/usermod --password "$saved_hash" nixos
+      fi
+      exit 0
+    fi
+
+    if [ "$mode" = "save" ] && [ -r "$hash_file" ]; then
+      saved_hash=""
+      IFS= read -r saved_hash < "$hash_file" || true
+      if [ "$saved_hash" = "$current_hash" ]; then
+        exit 0
+      fi
+    fi
+
+    # On first boot, save the existing (normally empty) password state.
+    # Later passwd changes update this file with the new hash. No plaintext
+    # password is read or handled by this service.
+    ${pkgs.coreutils}/bin/install -d -m 0700 -o 0 -g 0 "$state_dir"
+    umask 077
+    printf '%s\n' "$current_hash" > "$hash_file.tmp"
+    ${pkgs.coreutils}/bin/mv -f "$hash_file.tmp" "$hash_file"
+    ${pkgs.coreutils}/bin/chown 0:0 "$hash_file"
+    ${pkgs.coreutils}/bin/chmod 0600 "$hash_file"
+  '';
 in
 {
   # Optional persistent home. When the SSD is connected, mount it before
@@ -43,18 +89,61 @@ in
     unitConfig.RequiresMountsFor = lib.mkForce "";
   };
 
+  # Restore the saved hash at boot. If no hash has been saved yet, preserve
+  # the current state so the first user-created password can be tracked.
+  systemd.services.nixos-live-password-hash = {
+    description = "Restore the NixOS Live user's password hash";
+    wantedBy = [ "multi-user.target" ];
+    wants = [ "home.mount" ];
+    after = [ "home.mount" ];
+    unitConfig.ConditionPathIsMountPoint = "/home";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${persistLivePasswordHash} restore";
+    };
+  };
+
+  # Watch /etc/shadow for passwd changes and save only the nixos user's hash.
+  # This is a separate unit from the boot restore so a new password is saved,
+  # rather than overwritten by the previous persistent hash.
+  systemd.services.nixos-live-password-hash-save = {
+    description = "Save the NixOS Live user's updated password hash";
+    wants = [ "home.mount" ];
+    after = [ "home.mount" ];
+    unitConfig.ConditionPathIsMountPoint = "/home";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${persistLivePasswordHash} save";
+    };
+  };
+
+  systemd.paths.nixos-live-password-hash = {
+    description = "Watch for Live user password changes";
+    wantedBy = [ "multi-user.target" ];
+    wants = [ "home.mount" ];
+    after = [ "home.mount" ];
+    pathConfig = {
+      PathChanged = "/etc/shadow";
+      Unit = "nixos-live-password-hash-save.service";
+    };
+  };
+
   # Do not present the desktop until the storage mount attempts and Home
-  # Manager activation have completed.
+  # Manager activation and password restoration have completed.
   systemd.services.greetd = {
     wants = [
       "home.mount"
       "shared.mount"
       "home-manager-nixos.service"
+      "nixos-live-password-hash.service"
+      "nixos-live-password-hash.path"
     ];
     after = [
       "home.mount"
       "shared.mount"
       "home-manager-nixos.service"
+      "nixos-live-password-hash.service"
+      "nixos-live-password-hash.path"
     ];
   };
 }

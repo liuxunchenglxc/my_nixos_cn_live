@@ -118,11 +118,13 @@ in
       "home.mount"
       "shared.mount"
       "home-manager-nixos.service"
+      "nixos-live-password-hash.service"
     ];
     after = [
       "home.mount"
       "shared.mount"
       "home-manager-nixos.service"
+      "nixos-live-password-hash.service"
     ];
   };
 }

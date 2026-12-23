@@ -8,9 +8,8 @@
     enable = true;
     useXkbConfig = true;
     config = {
-      font-name = "monospace";
+      font-name = "Sarasa Mono SC";
       font-size = 14;
-      hwaccel = true;
       term = "xterm-256color";
     };
   };

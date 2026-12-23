@@ -4,8 +4,8 @@
 let
   # Manually maintain Waterfox version and hash.
   # Update these two values when you decide to upgrade.
-  version = "6.7.9";
-  hash = "sha256-tSjMpelqLZZ2sCEnfBy2MvnhDb+ifoRYZieHVODIxbY=";
+  version = "6.7.10";
+  hash = "sha256-4isA7CxStT2NgnkUcqDn02yC7o74j3qmwRJXdFOqrrc=";
 
   # Install the official FDM extension through Waterfox's Firefox-compatible
   # Enterprise Policies support. This is equivalent to Firefox's

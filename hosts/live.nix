@@ -6,6 +6,7 @@
     ../modules/core/base.nix
     ../modules/core/persistent-storage.nix
     ../modules/core/locale.nix
+    ../modules/core/console.nix
     ../modules/core/fonts.nix
     ../modules/core/alibaba-puhuiti.nix
     ../modules/chinese/fcitx5.nix

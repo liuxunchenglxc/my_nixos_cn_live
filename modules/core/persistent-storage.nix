@@ -13,6 +13,7 @@ let
 
     state_dir=/home/.nixos-cn-live
     hash_file="$state_dir/nixos.password-hash"
+    mode="${1:-restore}"
 
     # The HOME volume is optional. Never write credentials to the temporary
     # root filesystem when the persistent volume is absent.
@@ -22,27 +23,30 @@ let
 
     current_hash="$(${pkgs.gawk}/bin/awk -F: '$1 == "nixos" { print $2; exit }' /etc/shadow)"
 
-    if [ -r "$hash_file" ]; then
+    if [ "$mode" = "restore" ] && [ -r "$hash_file" ]; then
       saved_hash=""
       IFS= read -r saved_hash < "$hash_file" || true
 
-      if [ -n "$saved_hash" ] && [ "$saved_hash" != "$current_hash" ]; then
+      if [ "$saved_hash" != "$current_hash" ]; then
         ${pkgs.shadow}/bin/usermod --password "$saved_hash" nixos
       fi
       exit 0
     fi
 
-    # The official Live image starts with an empty password. Wait until the
-    # user runs passwd and /etc/shadow contains a real password hash.
-    case "$current_hash" in
-      ""|"!"|"!!"|"*"|"!"*)
+    if [ "$mode" = "save" ] && [ -r "$hash_file" ]; then
+      saved_hash=""
+      IFS= read -r saved_hash < "$hash_file" || true
+      if [ "$saved_hash" = "$current_hash" ]; then
         exit 0
-        ;;
-    esac
+      fi
+    fi
 
+    # On first boot, save the existing (normally empty) password state.
+    # Later passwd changes update this file with the new hash. No plaintext
+    # password is read or handled by this service.
     ${pkgs.coreutils}/bin/install -d -m 0700 -o 0 -g 0 "$state_dir"
     umask 077
-    printf '%s\n' "$current_hash" > "$hash_file.tmp"
+    printf '%s\\n' "$current_hash" > "$hash_file.tmp"
     ${pkgs.coreutils}/bin/mv -f "$hash_file.tmp" "$hash_file"
     ${pkgs.coreutils}/bin/chown 0:0 "$hash_file"
     ${pkgs.coreutils}/bin/chmod 0600 "$hash_file"
@@ -85,18 +89,31 @@ in
     unitConfig.RequiresMountsFor = lib.mkForce "";
   };
 
-  # Restore the saved hash at boot, or save the first password created with
-  # passwd. The path unit also catches subsequent passwd changes during a
-  # running Live session, without ever handling the plaintext password.
+  # Restore the saved hash at boot. If no hash has been saved yet, preserve
+  # the current state so the first user-created password can be tracked.
   systemd.services.nixos-live-password-hash = {
-    description = "Persist the NixOS Live user's password hash";
+    description = "Restore the NixOS Live user's password hash";
     wantedBy = [ "multi-user.target" ];
     wants = [ "home.mount" ];
     after = [ "home.mount" ];
     unitConfig.ConditionPathIsMountPoint = "/home";
     serviceConfig = {
       Type = "oneshot";
-      ExecStart = persistLivePasswordHash;
+      ExecStart = "${persistLivePasswordHash} restore";
+    };
+  };
+
+  # Watch /etc/shadow for passwd changes and save only the nixos user's hash.
+  # This is a separate unit from the boot restore so a new password is saved,
+  # rather than overwritten by the previous persistent hash.
+  systemd.services.nixos-live-password-hash-save = {
+    description = "Save the NixOS Live user's updated password hash";
+    wants = [ "home.mount" ];
+    after = [ "home.mount" ];
+    unitConfig.ConditionPathIsMountPoint = "/home";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${persistLivePasswordHash} save";
     };
   };
 
@@ -107,12 +124,12 @@ in
     after = [ "home.mount" ];
     pathConfig = {
       PathChanged = "/etc/shadow";
-      Unit = "nixos-live-password-hash.service";
+      Unit = "nixos-live-password-hash-save.service";
     };
   };
 
   # Do not present the desktop until the storage mount attempts and Home
-  # Manager activation have completed.
+  # Manager activation and password restoration have completed.
   systemd.services.greetd = {
     wants = [
       "home.mount"

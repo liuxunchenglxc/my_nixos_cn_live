@@ -108,6 +108,7 @@ in
   # removable HOME volume, order activation after the mount attempt without
   # making a missing disk a hard boot dependency.
   systemd.services.home-manager-nixos = {
+    requires = [ "nixos-persistent-home-ownership.service" ];
     wants = [
       "home.mount"
       "nixos-persistent-home-ownership.service"
@@ -139,6 +140,7 @@ in
   systemd.services.nixos-live-password-hash = {
     description = "Restore the NixOS Live user's password hash";
     wantedBy = [ "multi-user.target" ];
+    requires = [ "nixos-persistent-home-ownership.service" ];
     wants = [
       "home.mount"
       "nixos-persistent-home-ownership.service"
@@ -182,6 +184,7 @@ in
   # Do not present the desktop until the storage mount attempts and Home
   # Manager activation and password restoration have completed.
   systemd.services.greetd = {
+    requires = [ "nixos-persistent-home-ownership.service" ];
     wants = [
       "home.mount"
       "shared.mount"

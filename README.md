@@ -42,10 +42,15 @@
 
 #### 手动触发
 
-在 Actions 页面手动运行工作流时，可以选择 `generic` 或 `rog` 变体，并设置 `build_iso`：
+在 Actions 页面手动运行工作流时，可以选择 `generic` 或 `rog` 变体、设置 `build_iso`，并指定 `lock_date`：
 
 - `build_iso=false`（默认）：只运行验证，不构建 ISO。
 - `build_iso=true`：验证通过后构建所选变体的 ISO。
+- `lock_date` 留空：沿用仓库变量 `FLAKE_LOCK_DATE`；未设置变量时默认使用 `20261216`。
+- `lock_date=YYYYMMDD`：明确使用 `flake-locks/YYYYMMDD.lock`。
+- `lock_date=none`：忽略日期快照，在本次构建前重新解析当前上游输入。
+
+推送到 `main` 或创建指向 `main` 的 PR 时，默认也使用 `FLAKE_LOCK_DATE`；未设置时使用 `20261216`。可以在 **Settings → Secrets and variables → Actions → Variables** 中修改 `FLAKE_LOCK_DATE`，无需修改 workflow。
 
 #### Tag 构建产物与 Release
 
@@ -75,16 +80,24 @@ ISO 文件名会在原始 variant、commit 和架构信息前加入可排序的�
 
 #### 版本锁定策略
 
-本仓库不在 `main` 分支保存 `flake.lock`。`main` 是个人最新构建分支：每次 CI 或本地构建都会从当前 `flake.nix` 重新解析上游输入，生成仅供本次构建使用的 `flake.lock`。该文件被 Git 忽略，不会进入 `main` 的提交历史。
+本仓库不在 `main` 分支保存根目录的 `flake.lock`，但会把经过验证的依赖快照按日期保存在 `flake-locks/YYYYMMDD.lock`。这样可以在滚动更新与可复现构建之间选择，不必把某一份锁文件永久固定在 `main`。
 
-需要固定某个版本时，使用与 Tag 同名的版本分支，例如 `v1.2.3`：
+当前默认快照是 `flake-locks/20261216.lock`，来自成功的 Actions 构建 #101（Nixpkgs revision `23bf3288d87fd6d46b0f2ef6e7050b770839f5d6`）。构建前，`scripts/select-flake-lock.sh` 会根据选择将该快照复制为根目录 `flake.lock`；选择 `none` 时则删除根目录锁文件，再由 `nix flake lock` 解析当前上游输入。根目录生成的 `flake.lock` 仍被 Git 忽略，不会进入 `main` 的提交历史。
+
+锁文件选择规则：
+
+- `main`、指向 `main` 的 PR 及本地构建，默认读取仓库变量 `FLAKE_LOCK_DATE`；变量未设置时默认使用 `20261216`。
+- 手动运行 workflow 时，`lock_date` 输入可覆盖默认值：填写日期使用相应快照，填写 `none` 则重新解析上游输入；留空则继承默认值。
+- 将仓库变量 `FLAKE_LOCK_DATE` 设置为 `none)，即可让后续普通 Push 默认采用最新上游输入。也可以在单次手动运行中选择 `none`。
+- 本地运行 `scripts/build-iso.sh [generic|rog] [YYYYMMDD|none]` 时可显式指定锁。省略第二个参数时使用环境变量 `FLAKE_LOCK_DATE`，未设置时默认使用 `20261216`。例如：`scripts/build-iso.sh rog 20261216` 或 `scripts/build-iso.sh rog none`。
+- 新快照应将确认过的根目录 `flake.lock` 复制到 `flake-locks/YYYYMMDD.lock` 并提交。保留旧快照，不覆盖历史日期；切换默认快照只需修改仓库变量。
+
+需要固定某个发布版本时，使用与 Tag 同名的版本分支，例如 `v1.2.3`：
 
 - 版本分支第一次构建时若没有 `flake.lock`，CI 会生成它；即使 ISO 构建失败，只要锁文件已经成功生成，也会由独立发布 Job 提交到该版本分支。
 - 之后该版本分支的构建，以及推送同名 Tag 的构建，都会读取版本分支已有的 `flake.lock`。普通构建不会更新它；若 Nix 发现锁文件需要变化，构建会明确失败，而不是悄悄改变版本依赖。
 - 推送 `vX.Y.Z` Tag 会创建或更新同名 GitHub Release。Release 只包含本次使用的 `flake.lock` 和包含该锁文件的源码归档，不上传 ISO。ISO 仍作为 30 天保留期的 Actions Artifact，供个人测试和临时取回。
 - 同一个 Tag 对应同一个 Release。再次发布时会替换同名的 `flake.lock` / 源码资产，而不是创建第二个同名 Release。
-
-本地运行 `scripts/build-iso.sh` 时也遵循相同原则：当前 Git 提交跟踪了 `flake.lock` 就复用并检查它；没有跟踪则每次重新解析。需要更新一个已固定版本的依赖集合时，应通过新的版本分支 / Tag 建立新的快照，而不是让日常构建自动漂移。
 
 ## 主要模块位置
 

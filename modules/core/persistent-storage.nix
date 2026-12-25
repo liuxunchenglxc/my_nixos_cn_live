@@ -95,6 +95,10 @@ in
     fsType = "ntfs3";
     options = [
       "nofail"
+      "uid=1000"
+      "gid=100"
+      "fmask=0133"
+      "dmask=0022"
     ];
   };
 

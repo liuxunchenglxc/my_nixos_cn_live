@@ -6,6 +6,30 @@ let
   homeUuid = "53fdb4c5-0702-4ccf-b25c-ba6c8c9f1bb8";
   sharedUuid = "6E2251F456626BE6";
 
+  # Repair ownership of an existing persistent HOME once. The marker lives
+  # outside /home/nixos so the migration is not repeated on every boot.
+  initializePersistentHomeOwnership = pkgs.writeShellScript "initialize-persistent-home-ownership" ''
+    set -eu
+
+    home_dir=/home/nixos
+    state_dir=/home/.nixos-cn-live
+    marker="$state_dir/home-ownership-v1"
+
+    if [ -e "$marker" ]; then
+      exit 0
+    fi
+
+    echo "Initializing persistent HOME ownership for nixos:users..."
+    ${pkgs.coreutils}/bin/install -d -m 0700 -o nixos -g users "$home_dir"
+    ${pkgs.coreutils}/bin/chown -R --no-dereference nixos:users "$home_dir"
+    ${pkgs.coreutils}/bin/chmod 0700 "$home_dir"
+
+    ${pkgs.coreutils}/bin/install -d -m 0700 -o 0 -g 0 "$state_dir"
+    ${pkgs.coreutils}/bin/touch "$marker"
+    ${pkgs.coreutils}/bin/chown 0:0 "$marker"
+    ${pkgs.coreutils}/bin/chmod 0600 "$marker"
+  '';
+
   # Persist only the Live user's password hash, not the complete /etc/shadow.
   # The file is root-readable only and lives on the optional persistent HOME.
   persistLivePasswordHash = pkgs.writeShellScript "persist-live-password-hash" ''
@@ -84,9 +108,30 @@ in
   # removable HOME volume, order activation after the mount attempt without
   # making a missing disk a hard boot dependency.
   systemd.services.home-manager-nixos = {
+    wants = [
+      "home.mount"
+      "nixos-persistent-home-ownership.service"
+    ];
+    after = [
+      "home.mount"
+      "nixos-persistent-home-ownership.service"
+    ];
+    unitConfig.RequiresMountsFor = lib.mkForce "";
+  };
+
+  # A newly mounted ext4 HOME may contain files owned by root or a stale UID.
+  # Normalize the persistent user's ownership before Home Manager touches it.
+  # The service is skipped when the optional HOME volume is absent.
+  systemd.services.nixos-persistent-home-ownership = {
+    description = "Initialize persistent HOME ownership for the Live user";
+    wantedBy = [ "multi-user.target" ];
     wants = [ "home.mount" ];
     after = [ "home.mount" ];
-    unitConfig.RequiresMountsFor = lib.mkForce "";
+    unitConfig.ConditionPathIsMountPoint = "/home";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = initializePersistentHomeOwnership;
+    };
   };
 
   # Restore the saved hash at boot. If no hash has been saved yet, preserve
@@ -94,8 +139,14 @@ in
   systemd.services.nixos-live-password-hash = {
     description = "Restore the NixOS Live user's password hash";
     wantedBy = [ "multi-user.target" ];
-    wants = [ "home.mount" ];
-    after = [ "home.mount" ];
+    wants = [
+      "home.mount"
+      "nixos-persistent-home-ownership.service"
+    ];
+    after = [
+      "home.mount"
+      "nixos-persistent-home-ownership.service"
+    ];
     unitConfig.ConditionPathIsMountPoint = "/home";
     serviceConfig = {
       Type = "oneshot";
@@ -134,6 +185,7 @@ in
     wants = [
       "home.mount"
       "shared.mount"
+      "nixos-persistent-home-ownership.service"
       "home-manager-nixos.service"
       "nixos-live-password-hash.service"
       "nixos-live-password-hash.path"
@@ -141,6 +193,7 @@ in
     after = [
       "home.mount"
       "shared.mount"
+      "nixos-persistent-home-ownership.service"
       "home-manager-nixos.service"
       "nixos-live-password-hash.service"
       "nixos-live-password-hash.path"

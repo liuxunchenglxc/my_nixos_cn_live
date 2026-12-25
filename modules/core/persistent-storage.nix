@@ -67,7 +67,7 @@ in
   };
 
   # Cross-platform data volume shared with Windows.
-  fileSystems."/shared" = {
+  fileSystems."/data" = {
     device = "/dev/disk/by-uuid/${sharedUuid}";
     fsType = "ntfs3";
     options = [
@@ -133,14 +133,14 @@ in
   systemd.services.greetd = {
     wants = [
       "home.mount"
-      "shared.mount"
+      "data.mount"
       "home-manager-nixos.service"
       "nixos-live-password-hash.service"
       "nixos-live-password-hash.path"
     ];
     after = [
       "home.mount"
-      "shared.mount"
+      "data.mount"
       "home-manager-nixos.service"
       "nixos-live-password-hash.service"
       "nixos-live-password-hash.path"

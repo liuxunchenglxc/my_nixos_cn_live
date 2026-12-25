@@ -96,6 +96,18 @@
             home-manager.nixosModules.home-manager
             ./hosts/live.nix
             ({ lib, ... }: {
+              nixpkgs.overlays = [
+                (final: prev:
+                  let
+                    pythonPkgs = import inputs.nixpkgs-python {
+                      system = final.stdenv.hostPlatform.system;
+                      config.allowUnfree = true;
+                    };
+                  in {
+                    python314 = pythonPkgs.python314;
+                    python314Packages = pythonPkgs.python314Packages;
+                  })
+              ];
               nixosCn.hardware.asus.enable = lib.mkForce asusSupport;
               nixosCn.hardware.nvidia.enable = lib.mkForce asusSupport;
             })

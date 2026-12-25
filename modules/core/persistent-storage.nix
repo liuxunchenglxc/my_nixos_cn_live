@@ -6,30 +6,26 @@ let
   homeUuid = "53fdb4c5-0702-4ccf-b25c-ba6c8c9f1bb8";
   sharedUuid = "6E2251F456626BE6";
 
-  # Repair ownership of an existing persistent HOME once. The marker lives
-  # outside /home/nixos so the migration is not repeated on every boot.
+  # Ensure the persistent filesystem's mount root belongs to the Live user.
+  # Do not recursively take ownership of the user's data or ext4 lost+found.
   initializePersistentHomeOwnership = pkgs.writeShellScript "initialize-persistent-home-ownership" ''
     set -eu
 
-    home_dir=/home/nixos
     state_dir=/home/.nixos-cn-live
-    marker="$state_dir/home-ownership-v1"
+    marker="$state_dir/home-mount-ownership-v1"
 
     if [ -e "$marker" ]; then
       exit 0
     fi
 
-    echo "Initializing persistent HOME ownership for nixos:users..."
-    ${pkgs.coreutils}/bin/install -d -m 0700 -o nixos -g users "$home_dir"
-    ${pkgs.coreutils}/bin/chown -R --no-dereference nixos:users "$home_dir"
-    ${pkgs.coreutils}/bin/chmod 0700 "$home_dir"
+    echo "Setting persistent /home mount root ownership to nixos:users..."
+    ${pkgs.coreutils}/bin/chown nixos:users /home
 
     ${pkgs.coreutils}/bin/install -d -m 0700 -o 0 -g 0 "$state_dir"
     ${pkgs.coreutils}/bin/touch "$marker"
     ${pkgs.coreutils}/bin/chown 0:0 "$marker"
     ${pkgs.coreutils}/bin/chmod 0600 "$marker"
   '';
-
   # Persist only the Live user's password hash, not the complete /etc/shadow.
   # The file is root-readable only and lives on the optional persistent HOME.
   persistLivePasswordHash = pkgs.writeShellScript "persist-live-password-hash" ''

@@ -209,6 +209,11 @@
         "repo": "my_wallpapers",
         "rev": "84b35963af2dc296913ece742bfd2f56add6f3c4",
         "type": "github"
+      },
+      "original": {
+        "owner": "liuxunchenglxc",
+        "repo": "my_wallpapers",
+        "type": "github"
       }
     }
   },

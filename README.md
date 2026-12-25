@@ -283,12 +283,13 @@ home/niri/config.kdl           Niri 键位与启动项
 
 个人使用的 Live SSD 预留两个可选数据分区，系统按 UUID 自动挂载：
 
-| 卷标 | 文件系统 | UUID | 挂载点 |
+| 卷/设备 | 文件系统 | 设备标识 | 挂载点 |
 |---|---|---|---|
-| HOME | ext4 | `53fdb4c5-0702-4ccf-b25c-ba6c8c9f1bb8` | `/home` |
-| SHARED | NTFS3 | `6E2251F456626BE6` | `/data` |
+| HOME | ext4 | UUID `53fdb4c5-0702-4ccf-b25c-ba6c8c9f1bb8` | `/home` |
+| SHARED | NTFS3 | UUID `6E2251F456626BE6` | `/data` |
+| Ventoy 数据分区映射 | NTFS3 | `/dev/mapper/VentoyPart` | `/ventoy` |
 
-Live 用户固定为 UID 1000、主组 GID 100（`users`），与 HOME 分区中的文件所有权一致。HOME 在 Home Manager 激活和 greetd 图形登录之前尝试挂载；SHARED 也在图形会话启动前尝试挂载。两个分区均为可选设备，未连接时系统仍可启动并使用 Live 环境的临时家目录。重新格式化任一分区后，需要同步更新 `modules/core/persistent-storage.nix` 中的 UUID。
+Live 用户固定为 UID 1000、主组 GID 100（`users`），与 HOME 分区中的文件所有权一致。HOME 会在 Home Manager 激活和 greetd 图形登录之前尝试挂载；它缺席时仍使用 Live 环境的临时家目录。SHARED 与 Ventoy 数据分区也会在开机时自动尝试挂载，但它们不属于 greetd、Home Manager 或其他服务的启动依赖，缺席或挂载失败不应阻止桌面启动。Ventoy 使用 device-mapper 暴露其数据分区，因此这里使用 Ventoy 1.1.18+ 提供的稳定设备路径 `/dev/mapper/VentoyPart`，而不是动态的 `/dev/dm-N` 或文件系统 UUID。重新格式化 HOME 或 SHARED 后，需要同步更新 `modules/core/persistent-storage.nix` 中的 UUID。
 
 SHARED 用于 Windows/Linux 之间的数据交换。使用 Linux 写入前，请先在 Windows 中完整关机，避免快速启动或休眠状态留下未完成的 NTFS 写入。
 

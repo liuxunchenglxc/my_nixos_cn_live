@@ -95,7 +95,6 @@ in
     fsType = "ntfs3";
     options = [
       "nofail"
-      "x-systemd.device-timeout=5s"
     ];
   };
 

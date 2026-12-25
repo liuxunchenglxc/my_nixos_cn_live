@@ -139,8 +139,8 @@ in
     };
   };
 
-  # Do not present the desktop until the storage mount attempts and Home
-  # Manager activation and password restoration have completed.
+  # Do not present the desktop until the HOME mount attempt, Home Manager
+  # activation, and password restoration have completed.
   systemd.services.greetd = {
     wants = [
       "home.mount"

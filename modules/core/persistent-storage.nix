@@ -132,6 +132,24 @@ in
     };
   };
 
+  # Refresh only the Live user's font directory after HOME is mounted
+  # and Home Manager has activated. This deliberately leaves system font
+  # caches untouched.
+  systemd.services.nixos-user-font-cache = {
+    description = "Refresh the Live user's font cache";
+    wantedBy = [ "multi-user.target" ];
+    wants = [ "home.mount" "home-manager-nixos.service" ];
+    after = [ "home.mount" "home-manager-nixos.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      User = "nixos";
+      Group = "users";
+      Environment = "HOME=/home/nixos";
+      ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p /home/nixos/.local/share/fonts";
+      ExecStart = "${pkgs.fontconfig}/bin/fc-cache -fv /home/nixos/.local/share/fonts";
+    };
+  };
+
   # Restore the saved hash at boot. If no hash has been saved yet, preserve
   # the current state so the first user-created password can be tracked.
   systemd.services.nixos-live-password-hash = {

@@ -21,6 +21,11 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
+    # Python 3.14 is pinned independently to the Nixpkgs revision used by the
+    # last successful full ISO build. This isolates the broken Python docs
+    # derivation from the otherwise rolling nixos-unstable package set.
+    nixpkgs-python.url = "github:NixOS/nixpkgs/23bf3288d87fd6d46b0f2ef6e7050b770839f5d6";
+
     home-manager = {
       url = "github:nix-community/home-manager/master";
       inputs.nixpkgs.follows = "nixpkgs";

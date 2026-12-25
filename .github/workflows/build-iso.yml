@@ -232,30 +232,27 @@ jobs:
                 nix flake lock
                 lock_mode="fresh"
               else
-                cp flake.lock "$RUNNER_TEMP/selected-flake.lock"
-                nix flake lock
-                if ! cmp -s "$RUNNER_TEMP/selected-flake.lock" flake.lock; then
-                  echo "The selected dated lock is incomplete or would change for this flake.nix; refusing to update it during a build." >&2
-                  diff -u "$RUNNER_TEMP/selected-flake.lock" flake.lock || true
-                  exit 1
-                fi
                 lock_mode="snapshot-$lock_selection"
               fi
               ;;
           esac
 
           test -s flake.lock
-          if [[ "$lock_mode" == "version-pinned" ]]; then
-            cp flake.lock "$RUNNER_TEMP/flake.lock.before"
-            nix flake lock
-            if ! cmp -s "$RUNNER_TEMP/flake.lock.before" flake.lock; then
-              echo "The version branch lock is incomplete or would change; refusing to update it during a build." >&2
-              diff -u "$RUNNER_TEMP/flake.lock.before" flake.lock || true
-              exit 1
-            fi
-          fi
 
+          # flake.lock is intentionally ignored on main. Nix resolves a Git
+          # checkout from the Git index, so an ignored lock would be omitted
+          # from the source and silently re-resolved. Stage it for this job only.
           cp flake.lock "$RUNNER_TEMP/nixos-cn-live-flake.lock.before"
+          git add -f -- flake.lock
+
+          # Validate using the selected locked inputs without refreshing them.
+          # This also rejects snapshots that do not match the current flake.nix.
+          nix flake metadata --json --no-update-lock-file --no-write-lock-file >/dev/null
+          if ! cmp -s "$RUNNER_TEMP/nixos-cn-live-flake.lock.before" flake.lock; then
+            echo "Nix changed flake.lock during read-only validation." >&2
+            diff -u "$RUNNER_TEMP/nixos-cn-live-flake.lock.before" flake.lock || true
+            exit 1
+          fi
           lock_artifact_name="nixos-cn-live-flake-lock-$GITHUB_RUN_ID"
           echo "mode=$lock_mode" >> "$GITHUB_OUTPUT"
           echo "version_branch=$version_branch" >> "$GITHUB_OUTPUT"

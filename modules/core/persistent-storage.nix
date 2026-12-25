@@ -6,25 +6,12 @@ let
   homeUuid = "53fdb4c5-0702-4ccf-b25c-ba6c8c9f1bb8";
   sharedUuid = "6E2251F456626BE6";
 
-  # Ensure the persistent filesystem's mount root belongs to the Live user.
-  # Do not recursively take ownership of the user's data or ext4 lost+found.
+  # Set only the mounted filesystem root's ownership. Never touch the
+  # persistent user's home directory, its contents, or ext4 lost+found.
   initializePersistentHomeOwnership = pkgs.writeShellScript "initialize-persistent-home-ownership" ''
     set -eu
-
-    state_dir=/home/.nixos-cn-live
-    marker="$state_dir/home-mount-ownership-v1"
-
-    if [ -e "$marker" ]; then
-      exit 0
-    fi
-
     echo "Setting persistent /home mount root ownership to nixos:users..."
     ${pkgs.coreutils}/bin/chown nixos:users /home
-
-    ${pkgs.coreutils}/bin/install -d -m 0700 -o 0 -g 0 "$state_dir"
-    ${pkgs.coreutils}/bin/touch "$marker"
-    ${pkgs.coreutils}/bin/chown 0:0 "$marker"
-    ${pkgs.coreutils}/bin/chmod 0600 "$marker"
   '';
   # Persist only the Live user's password hash, not the complete /etc/shadow.
   # The file is root-readable only and lives on the optional persistent HOME.
@@ -116,9 +103,8 @@ in
     unitConfig.RequiresMountsFor = lib.mkForce "";
   };
 
-  # A newly mounted ext4 HOME may contain files owned by root or a stale UID.
-  # Normalize the persistent user's ownership before Home Manager touches it.
-  # The service is skipped when the optional HOME volume is absent.
+  # Initialize only the mounted /home directory itself before any consumer
+  # accesses the persistent volume. The service is skipped when it is absent.
   systemd.services.nixos-persistent-home-ownership = {
     description = "Initialize persistent HOME ownership for the Live user";
     wantedBy = [ "multi-user.target" ];
@@ -157,8 +143,16 @@ in
   # rather than overwritten by the previous persistent hash.
   systemd.services.nixos-live-password-hash-save = {
     description = "Save the NixOS Live user's updated password hash";
-    wants = [ "home.mount" ];
-    after = [ "home.mount" ];
+    requires = [ "nixos-persistent-home-ownership.service" ];
+    wants = [
+      "home.mount"
+      "nixos-persistent-home-ownership.service"
+    ];
+    after = [
+      "home.mount"
+      "nixos-persistent-home-ownership.service"
+      "nixos-live-password-hash.service"
+    ];
     unitConfig.ConditionPathIsMountPoint = "/home";
     serviceConfig = {
       Type = "oneshot";

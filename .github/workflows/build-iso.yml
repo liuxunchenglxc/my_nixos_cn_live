@@ -140,7 +140,7 @@ jobs:
             echo "Nix daemon systemd environment:"
             sudo systemctl show nix-daemon.service --property=Environment --property=EnvironmentFiles --no-pager || true
             echo "Nix daemon process TMPDIR:"
-            daemon_tmpdir="$(sudo tr '\0' '\n' < "/proc/$daemon_pid/environ" | sed -n 's/^TMPDIR=//p' | head -n 1)"
+            daemon_tmpdir="$(sudo cat "/proc/$daemon_pid/environ" | tr '\0' '\n' | sed -n 's/^TMPDIR=//p' | head -n 1)"
             printf 'TMPDIR=%s\n' "${daemon_tmpdir:-<unset; system default applies>}"
           else
             echo "WARNING: nix-daemon process was not found."
@@ -294,7 +294,7 @@ jobs:
           monitor_log="$RUNNER_TEMP/nix-storage-monitor.log"
           (
             while true; do
-              printf '\\n===== %s =====\\n' "$(date -u +%FT%TZ)"
+              printf '\n===== %s =====\n' "$(date -u +%FT%TZ)"
               for path in / "$RUNNER_TEMP" /tmp /nix /dev/shm; do
                 [[ -e "$path" ]] || continue
                 df -hT "$path"

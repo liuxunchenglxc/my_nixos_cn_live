@@ -275,6 +275,7 @@ in
     fd
     bat
     eza
+    tree
     yazi
     unzip
     zip

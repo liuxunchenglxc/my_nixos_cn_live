@@ -88,7 +88,7 @@ ISO 文件名会在原始 variant、commit 和架构信息前加入可排序的�
 
 - `main`、指向 `main` 的 PR 及本地构建，默认读取仓库变量 `FLAKE_LOCK_DATE`；变量未设置时默认使用 `20261216`。
 - 手动运行 workflow 时，`lock_date` 输入可覆盖默认值：填写日期使用相应快照，填写 `none` 则重新解析上游输入；留空则继承默认值。
-- 将仓库变量 `FLAKE_LOCK_DATE` 设置为 `none)，即可让后续普通 Push 默认采用最新上游输入。也可以在单次手动运行中选择 `none`。
+- 将仓库变量 `FLAKE_LOCK_DATE` 设置为 `none`，即可让后续普通 Push 默认采用最新上游输入。也可以在单次手动运行中选择 `none`。
 - 本地运行 `scripts/build-iso.sh [generic|rog] [YYYYMMDD|none]` 时可显式指定锁。省略第二个参数时使用环境变量 `FLAKE_LOCK_DATE`，未设置时默认使用 `20261216`。例如：`scripts/build-iso.sh rog 20261216` 或 `scripts/build-iso.sh rog none`。
 - 新快照应将确认过的根目录 `flake.lock` 复制到 `flake-locks/YYYYMMDD.lock` 并提交。保留旧快照，不覆盖历史日期；切换默认快照只需修改仓库变量。
 

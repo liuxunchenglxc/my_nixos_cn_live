@@ -9,6 +9,8 @@
 5. 按 `Mod+Shift+D` 打开 wdisplays，核对分辨率、刷新率和缩放。应用前先确认选中的输出和模式；wdisplays 修改当前会话的显示布局，不会自动写入 Niri 配置文件。
 6. `Mod+Shift+C` 打开 GNOME Calculator。MPV 右键菜单应显示中文并在窗口/全屏模式保持固定字号，选择“退出”应结束 MPV 进程；之后应能正常再次启动 MPV。
 7. 通过 NetworkManager 连接网络；需要代理时手动打开 Clash Mi 并导入个人配置。
+8. 若 SHARED 分区已连接，检查 `findmnt /data` 是否显示 UUID 对应的 NTFS3 文件系统；未连接时不应阻止桌面启动。
+9. 若通过 Ventoy 启动且其数据分区映射可用，检查 `findmnt /ventoy`；该挂载使用 `/dev/mapper/VentoyPart`，独立于桌面服务启动。
 
 ## 首轮功能核查
 

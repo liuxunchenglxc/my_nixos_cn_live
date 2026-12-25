@@ -187,6 +187,7 @@ in
     imv
     wdisplays
     gnome-calculator
+    featherpad # Lightweight Qt plain-text editor
     kdePackages.kpat
     qbittorrent-enhanced
 

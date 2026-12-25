@@ -281,7 +281,7 @@ home/niri/config.kdl           Niri 键位与启动项
 
 ### 10. 持久化存储
 
-个人使用的 Live SSD 预留两个可选数据分区，系统按 UUID 自动挂载：
+个人使用的 Live SSD 包含 HOME、SHARED 两个可选数据分区，另有 Ventoy 提供的 device-mapper 数据分区映射；系统会自动尝试挂载：
 
 | 卷/设备 | 文件系统 | 设备标识 | 挂载点 |
 |---|---|---|---|

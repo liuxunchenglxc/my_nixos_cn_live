@@ -24,6 +24,11 @@ name: Build NixOS CN Live ISO
         required: true
         type: boolean
         default: false
+      lock_date:
+        description: "Use flake-locks/YYYYMMDD.lock, or 'none' to resolve current inputs; empty uses the repository default."
+        required: false
+        type: string
+        default: ""
 
 concurrency:
   # A tag and its matching version branch share one lock namespace.
@@ -174,6 +179,8 @@ jobs:
         env:
           REF: ${{ github.ref }}
           REF_NAME: ${{ github.ref_name }}
+          DEFAULT_LOCK_DATE: ${{ vars.FLAKE_LOCK_DATE || '20261216' }}
+          DISPATCH_LOCK_DATE: ${{ inputs.lock_date }}
         run: |
           set -euo pipefail
           nix --version
@@ -212,11 +219,28 @@ jobs:
               fi
               ;;
             *)
-              # main, pull requests and ad-hoc builds intentionally resolve
-              # current upstream inputs from scratch on every clean run.
-              rm -f flake.lock
-              nix flake lock
-              lock_mode="fresh"
+              # main, pull requests and ad-hoc builds use a dated snapshot by
+              # default. Set FLAKE_LOCK_DATE=none (or dispatch with lock_date=none)
+              # to resolve the current upstream inputs from scratch.
+              lock_selection="$DEFAULT_LOCK_DATE"
+              if [[ -n "$DISPATCH_LOCK_DATE" ]]; then
+                lock_selection="$DISPATCH_LOCK_DATE"
+              fi
+
+              bash scripts/select-flake-lock.sh "$lock_selection"
+              if [[ "$lock_selection" == "none" ]]; then
+                nix flake lock
+                lock_mode="fresh"
+              else
+                cp flake.lock "$RUNNER_TEMP/selected-flake.lock"
+                nix flake lock
+                if ! cmp -s "$RUNNER_TEMP/selected-flake.lock" flake.lock; then
+                  echo "The selected dated lock is incomplete or would change for this flake.nix; refusing to update it during a build." >&2
+                  diff -u "$RUNNER_TEMP/selected-flake.lock" flake.lock || true
+                  exit 1
+                fi
+                lock_mode="snapshot-$lock_selection"
+              fi
               ;;
           esac
 

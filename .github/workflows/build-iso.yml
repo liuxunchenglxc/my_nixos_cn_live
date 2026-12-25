@@ -92,6 +92,25 @@ jobs:
           PY
           bash -n scripts/*.sh
 
+      - name: Free disk space for NixOS closure
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Disk space before cleanup:"
+          df -h /
+          # GitHub-hosted Ubuntu images include large toolchains that this
+          # NixOS ISO build does not use. Remove them before populating /nix.
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /usr/local/share/boost \
+            /usr/local/share/chromium \
+            /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/powershell
+          echo "Disk space after cleanup:"
+          df -h /
+
       - name: Install Nix
         uses: cachix/install-nix-action@v31
         with:

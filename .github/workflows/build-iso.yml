@@ -24,6 +24,11 @@ name: Build NixOS CN Live ISO
         required: true
         type: boolean
         default: false
+      lock_date:
+        description: "Use flake-locks/YYYYMMDD.lock, or 'none' to resolve current inputs; empty uses the repository default."
+        required: false
+        type: string
+        default: ""
 
 concurrency:
   # A tag and its matching version branch share one lock namespace.
@@ -174,6 +179,8 @@ jobs:
         env:
           REF: ${{ github.ref }}
           REF_NAME: ${{ github.ref_name }}
+          DEFAULT_LOCK_DATE: ${{ vars.FLAKE_LOCK_DATE || '20261216' }}
+          DISPATCH_LOCK_DATE: ${{ inputs.lock_date }}
         run: |
           set -euo pipefail
           nix --version
@@ -212,26 +219,40 @@ jobs:
               fi
               ;;
             *)
-              # main, pull requests and ad-hoc builds intentionally resolve
-              # current upstream inputs from scratch on every clean run.
-              rm -f flake.lock
-              nix flake lock
-              lock_mode="fresh"
+              # main, pull requests and ad-hoc builds use a dated snapshot by
+              # default. Set FLAKE_LOCK_DATE=none (or dispatch with lock_date=none)
+              # to resolve the current upstream inputs from scratch.
+              lock_selection="$DEFAULT_LOCK_DATE"
+              if [[ -n "$DISPATCH_LOCK_DATE" ]]; then
+                lock_selection="$DISPATCH_LOCK_DATE"
+              fi
+
+              bash scripts/select-flake-lock.sh "$lock_selection"
+              if [[ "$lock_selection" == "none" ]]; then
+                nix flake lock
+                lock_mode="fresh"
+              else
+                lock_mode="snapshot-$lock_selection"
+              fi
               ;;
           esac
 
           test -s flake.lock
-          if [[ "$lock_mode" == "version-pinned" ]]; then
-            cp flake.lock "$RUNNER_TEMP/flake.lock.before"
-            nix flake lock
-            if ! cmp -s "$RUNNER_TEMP/flake.lock.before" flake.lock; then
-              echo "The version branch lock is incomplete or would change; refusing to update it during a build." >&2
-              diff -u "$RUNNER_TEMP/flake.lock.before" flake.lock || true
-              exit 1
-            fi
-          fi
 
+          # flake.lock is intentionally ignored on main. Nix resolves a Git
+          # checkout from the Git index, so an ignored lock would be omitted
+          # from the source and silently re-resolved. Stage it for this job only.
           cp flake.lock "$RUNNER_TEMP/nixos-cn-live-flake.lock.before"
+          git add -f -- flake.lock
+
+          # Validate using the selected locked inputs without refreshing them.
+          # This also rejects snapshots that do not match the current flake.nix.
+          nix flake metadata --json --no-update-lock-file --no-write-lock-file >/dev/null
+          if ! cmp -s "$RUNNER_TEMP/nixos-cn-live-flake.lock.before" flake.lock; then
+            echo "Nix changed flake.lock during read-only validation." >&2
+            diff -u "$RUNNER_TEMP/nixos-cn-live-flake.lock.before" flake.lock || true
+            exit 1
+          fi
           lock_artifact_name="nixos-cn-live-flake-lock-$GITHUB_RUN_ID"
           echo "mode=$lock_mode" >> "$GITHUB_OUTPUT"
           echo "version_branch=$version_branch" >> "$GITHUB_OUTPUT"

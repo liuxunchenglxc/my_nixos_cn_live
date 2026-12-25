@@ -80,6 +80,17 @@ in
     ];
   };
 
+  # Ventoy exposes its host data partition through a device-mapper
+  # mapping. Ventoy 1.1.18+ provides the stable /dev/mapper/VentoyPart link.
+  # This is an optional automatic mount and has no service dependencies.
+  fileSystems."/ventoy" = {
+    device = "/dev/mapper/VentoyPart";
+    fsType = "ntfs3";
+    options = [
+      "nofail"
+    ];
+  };
+
   # Home Manager normally adds RequiresMountsFor=/home/nixos. For this
   # removable HOME volume, order activation after the mount attempt without
   # making a missing disk a hard boot dependency.
@@ -133,14 +144,12 @@ in
   systemd.services.greetd = {
     wants = [
       "home.mount"
-      "data.mount"
       "home-manager-nixos.service"
       "nixos-live-password-hash.service"
       "nixos-live-password-hash.path"
     ];
     after = [
       "home.mount"
-      "data.mount"
       "home-manager-nixos.service"
       "nixos-live-password-hash.service"
       "nixos-live-password-hash.path"

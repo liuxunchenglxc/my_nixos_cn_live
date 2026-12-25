@@ -52,6 +52,8 @@
 
 推送到 `main` 或创建指向 `main` 的 PR 时，默认也使用 `FLAKE_LOCK_DATE`；未设置时使用 `20261216`。可以在 **Settings → Secrets and variables → Actions → Variables** 中修改 `FLAKE_LOCK_DATE`，无需修改 workflow。
 
+上述日期选择只作用于 `main`、PR 和其他未单独固定版本锁文件的构建。版本分支及其对应 Tag 始终使用版本分支自己的 `flake.lock`，不会被 `lock_date` 或 `FLAKE_LOCK_DATE` 覆盖。
+
 #### Tag 构建产物与 Release
 
 推送 `v1.2.3` 这类 Tag 时，ISO **会正常构建**，但不会作为 Release 附件上传：

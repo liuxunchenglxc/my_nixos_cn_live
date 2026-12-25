@@ -21,6 +21,11 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
+    # Python 3.14 is pinned independently to the Nixpkgs revision used by the
+    # last successful full ISO build. This isolates the broken Python docs
+    # derivation from the otherwise rolling nixos-unstable package set.
+    nixpkgs-python.url = "github:NixOS/nixpkgs/23bf3288d87fd6d46b0f2ef6e7050b770839f5d6";
+
     home-manager = {
       url = "github:nix-community/home-manager/master";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -91,6 +96,18 @@
             home-manager.nixosModules.home-manager
             ./hosts/live.nix
             ({ lib, ... }: {
+              nixpkgs.overlays = [
+                (final: prev:
+                  let
+                    pythonPkgs = import inputs.nixpkgs-python {
+                      system = final.stdenv.hostPlatform.system;
+                      config.allowUnfree = true;
+                    };
+                  in {
+                    python314 = pythonPkgs.python314;
+                    python314Packages = pythonPkgs.python314Packages;
+                  })
+              ];
               nixosCn.hardware.asus.enable = lib.mkForce asusSupport;
               nixosCn.hardware.nvidia.enable = lib.mkForce asusSupport;
             })

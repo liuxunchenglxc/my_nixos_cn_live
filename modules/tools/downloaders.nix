@@ -47,6 +47,7 @@ in
     after = [
       "home.mount"
       "nixos-persistent-home-ownership.service"
+      "home-manager-nixos.service"
     ];
     unitConfig.ConditionPathIsMountPoint = "/home";
     serviceConfig = {
@@ -72,11 +73,13 @@ in
   # Read Jackett's generated API key and configure qBittorrent's local plugin.
   systemd.services.jackett-qbittorrent-bootstrap = lib.mkIf jackettCfg.enable {
     description = "Configure Jackett, FlareSolverr and qBittorrent search integration";
-    requires = [ "nixos-persistent-home-ownership.service" ];
+    requires = [
+      "nixos-persistent-home-ownership.service"
+      "jackett.service"
+    ];
     wants = [
       "home.mount"
       "nixos-persistent-home-ownership.service"
-      "jackett.service"
     ] ++ lib.optional flaresolverrEnabled "flaresolverr.service";
     after = [
       "home.mount"

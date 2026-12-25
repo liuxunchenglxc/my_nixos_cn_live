@@ -25,7 +25,15 @@ if [[ ! -f flake.nix ]]; then
 fi
 
 lock_before="$(mktemp)"
-trap 'rm -f "$lock_before"' EXIT
+lock_staged_by_script=false
+cleanup() {
+  if [[ "$lock_staged_by_script" == "true" ]]; then
+    # Restore the main branch's ignored/untracked state after Nix has consumed it.
+    git rm --cached -f --quiet -- flake.lock || true
+  fi
+  rm -f "$lock_before"
+}
+trap cleanup EXIT
 
 nix --version
 nix_cmd=(nix --extra-experimental-features "nix-command flakes")
@@ -42,12 +50,6 @@ if git ls-files --error-unmatch flake.lock >/dev/null 2>&1; then
     exit 1
   fi
   cp flake.lock "$lock_before"
-  "${nix_cmd[@]}" flake lock
-  if ! cmp -s "$lock_before" flake.lock; then
-    echo "The version-branch flake.lock would change. Normal builds must not update it." >&2
-    diff -u "$lock_before" flake.lock || true
-    exit 1
-  fi
   lock_mode="version-pinned"
 else
   bash scripts/select-flake-lock.sh "$lock_selection"
@@ -57,18 +59,25 @@ else
       echo "Nix did not create flake.lock." >&2
       exit 1
     fi
-    cp flake.lock "$lock_before"
     lock_mode="fresh"
   else
-    cp flake.lock "$lock_before"
-    "${nix_cmd[@]}" flake lock
-    if ! cmp -s "$lock_before" flake.lock; then
-      echo "The selected dated lock is incomplete or would change for this flake.nix." >&2
-      diff -u "$lock_before" flake.lock || true
-      exit 1
-    fi
     lock_mode="snapshot-$lock_selection"
   fi
+  cp flake.lock "$lock_before"
+
+  # Nix uses the Git index to construct a flake source. Since the root
+  # flake.lock is ignored on main, stage it temporarily so builds actually
+  # consume the selected snapshot rather than resolving upstream branches.
+  git add -f -- flake.lock
+  lock_staged_by_script=true
+fi
+
+# Validate the lock without refreshing upstream references or rewriting it.
+"${nix_cmd[@]}" flake metadata --json --no-update-lock-file --no-write-lock-file >/dev/null
+if ! cmp -s "$lock_before" flake.lock; then
+  echo "The selected flake.lock changed during read-only validation." >&2
+  diff -u "$lock_before" flake.lock || true
+  exit 1
 fi
 
 echo "Flake lock mode: $lock_mode"

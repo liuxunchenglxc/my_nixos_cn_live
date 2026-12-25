@@ -39,8 +39,16 @@ in
   services.jackett.dataDir = jackettDataDir;
 
   systemd.services.jackett = lib.mkIf jackettCfg.enable {
-    wants = [ "home.mount" ];
-    after = [ "home.mount" ];
+    requires = [ "nixos-persistent-home-ownership.service" ];
+    wants = [
+      "home.mount"
+      "nixos-persistent-home-ownership.service"
+    ];
+    after = [
+      "home.mount"
+      "nixos-persistent-home-ownership.service"
+    ];
+    unitConfig.ConditionPathIsMountPoint = "/home";
     serviceConfig = {
       # Run this one preparation command as root; Jackett itself remains the
       # unprivileged jackett user. Allow writes only beneath the shared parent.
@@ -64,8 +72,19 @@ in
   # Read Jackett's generated API key and configure qBittorrent's local plugin.
   systemd.services.jackett-qbittorrent-bootstrap = lib.mkIf jackettCfg.enable {
     description = "Configure Jackett, FlareSolverr and qBittorrent search integration";
-    wants = [ "home.mount" "jackett.service" ] ++ lib.optional flaresolverrEnabled "flaresolverr.service";
-    after = [ "home.mount" "jackett.service" ] ++ lib.optional flaresolverrEnabled "flaresolverr.service";
+    requires = [ "nixos-persistent-home-ownership.service" ];
+    wants = [
+      "home.mount"
+      "nixos-persistent-home-ownership.service"
+      "jackett.service"
+    ] ++ lib.optional flaresolverrEnabled "flaresolverr.service";
+    after = [
+      "home.mount"
+      "nixos-persistent-home-ownership.service"
+      "home-manager-nixos.service"
+      "jackett.service"
+    ] ++ lib.optional flaresolverrEnabled "flaresolverr.service";
+    unitConfig.ConditionPathIsMountPoint = "/home";
     environment = {
       JACKETT_DATA_DIR = jackettCfg.dataDir;
       JACKETT_URL = "http://127.0.0.1:${toString jackettCfg.port}";
@@ -86,6 +105,9 @@ in
   systemd.timers.jackett-qbittorrent-bootstrap = lib.mkIf jackettCfg.enable {
     description = "Periodically synchronize Jackett with qBittorrent";
     wantedBy = [ "timers.target" ];
+    # Do not start the boot-delay countdown until the user's Home Manager
+    # activation has completed; the bootstrap writes into the user's XDG tree.
+    after = [ "home-manager-nixos.service" ];
     timerConfig = {
       OnBootSec = "10s";
       OnUnitActiveSec = "30min";
@@ -97,8 +119,15 @@ in
   # The timer retries failed/unreachable indexers; it does not block the desktop.
   systemd.services.jackett-public-indexers = lib.mkIf jackettCfg.enable {
     description = "Enable Jackett public indexers with their default settings";
-    requires = [ "jackett.service" ];
-    after = [ "jackett.service" ];
+    requires = [
+      "jackett.service"
+      "nixos-persistent-home-ownership.service"
+    ];
+    after = [
+      "jackett.service"
+      "nixos-persistent-home-ownership.service"
+    ];
+    unitConfig.ConditionPathIsMountPoint = "/home";
     environment.JACKETT_URL = "http://127.0.0.1:${toString jackettCfg.port}";
     environment.JACKETT_DATA_DIR = jackettCfg.dataDir;
     serviceConfig = {

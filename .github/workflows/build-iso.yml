@@ -125,6 +125,49 @@ jobs:
             max-jobs = auto
             cores = 0
 
+      - name: Inspect Nix daemon build storage
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Nix configuration:"
+          nix show-config | grep -E '^(build-dir|sandbox-build-dir|sandbox-dev-shm-size|sandbox|max-jobs|cores) = ' || true
+
+          nix_config_json="$(nix config show --json)"
+          configured_build_dir="$(jq -r '."build-dir" // ""' <<< "$nix_config_json")"
+          configured_state_dir="${NIX_STATE_DIR:-/nix/var/nix}"
+
+          # Nix 2.30 changed the unset build-dir default: it now uses
+          # NIX_STATE_DIR/builds, not TMPDIR or /tmp.
+          if [[ -n "$configured_build_dir" ]]; then
+            build_dir="$configured_build_dir"
+            build_dir_source="explicit Nix build-dir"
+          else
+            build_dir="${configured_state_dir%/}/builds"
+            build_dir_source="Nix 2.30+ default: NIX_STATE_DIR/builds"
+          fi
+          echo "Effective host build directory: $build_dir ($build_dir_source)"
+          echo "NIX_STATE_DIR: $configured_state_dir"
+          echo "Nix config values:"
+          jq '{ "build-dir": ."build-dir", "sandbox-build-dir": ."sandbox-build-dir", "sandbox-dev-shm-size": ."sandbox-dev-shm-size", "build-users-group": ."build-users-group", "max-jobs": ."max-jobs", "cores": ."cores", "sandbox": ."sandbox" }' <<< "$nix_config_json"
+
+          for path in / "$build_dir" /tmp /nix "$RUNNER_TEMP" /dev/shm; do
+            [[ -e "$path" ]] || continue
+            echo "===== $path ====="
+            df -hT "$path"
+            df -iT "$path"
+            findmnt -T "$path" -o TARGET,SOURCE,FSTYPE,SIZE,AVAIL,OPTIONS || true
+          done
+
+          if command -v quota >/dev/null 2>&1; then
+            echo "Filesystem quota report:"
+            for user in root nixbld1 nixbld2 nixbld3 nixbld4 nixbld5 nixbld6 nixbld7 nixbld8; do
+              sudo quota -s -u "$user" 2>&1 || true
+            done
+          else
+            echo "quota utility is not installed; mount options above show quota flags."
+          fi
+
       - name: Prepare the Flake lock for this build
         id: lock
         shell: bash
@@ -247,6 +290,27 @@ jobs:
             exit 1
           fi
           echo "Build timestamp (Asia/Singapore): $build_stamp (reverse: $reverse_stamp)"
+
+          monitor_log="$RUNNER_TEMP/nix-storage-monitor.log"
+          (
+            while true; do
+              printf '\n===== %s =====\n' "$(date -u +%FT%TZ)"
+              for path in / "$RUNNER_TEMP" /tmp /nix /dev/shm; do
+                [[ -e "$path" ]] || continue
+                df -hT "$path"
+                df -iT "$path"
+              done
+              sleep 30
+            done
+          ) > "$monitor_log" 2>&1 &
+          monitor_pid=$!
+          stop_storage_monitor() {
+            kill "$monitor_pid" 2>/dev/null || true
+            wait "$monitor_pid" 2>/dev/null || true
+            echo "===== Nix storage monitor (30-second samples) ====="
+            cat "$monitor_log"
+          }
+          trap stop_storage_monitor EXIT
 
           nix build ".#$TARGET" --show-trace -L --out-link result
           test -d result/iso

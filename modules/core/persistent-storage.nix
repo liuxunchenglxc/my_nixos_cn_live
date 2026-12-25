@@ -74,7 +74,7 @@ in
   };
 
   # Cross-platform data volume shared with Windows.
-  fileSystems."/shared" = {
+  fileSystems."/data" = {
     device = "/dev/disk/by-uuid/${sharedUuid}";
     fsType = "ntfs3";
     options = [
@@ -84,6 +84,21 @@ in
       "fmask=0133"
       "dmask=0022"
       "x-systemd.device-timeout=5s"
+    ];
+  };
+
+  # Ventoy exposes the ISO-host partition through a device-mapper mapping.
+  # Ventoy 1.1.18+ provides the stable /dev/mapper/VentoyPart symlink.
+  # This optional mount is attempted automatically and has no service dependencies.
+  fileSystems."/ventoy" = {
+    device = "/dev/mapper/VentoyPart";
+    fsType = "ntfs3";
+    options = [
+      "nofail"
+      "uid=1000"
+      "gid=100"
+      "fmask=0133"
+      "dmask=0022"
     ];
   };
 
@@ -177,7 +192,6 @@ in
     requires = [ "nixos-persistent-home-ownership.service" ];
     wants = [
       "home.mount"
-      "shared.mount"
       "nixos-persistent-home-ownership.service"
       "home-manager-nixos.service"
       "nixos-live-password-hash.service"
@@ -185,7 +199,6 @@ in
     ];
     after = [
       "home.mount"
-      "shared.mount"
       "nixos-persistent-home-ownership.service"
       "home-manager-nixos.service"
       "nixos-live-password-hash.service"

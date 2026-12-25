@@ -28,6 +28,7 @@
 | greetd + tuigreet | `modules/desktop/niri.nix` | Live 环境直接进入 Niri；退出后回到终端登录界面 |
 | Kitty / Foot | `home/default.nix`, `modules/tools/live-tools.nix` | Home Manager 管理用户配置；可执行文件同时进入系统 profile，确保 Niri 快捷键可直接调用 |
 | Thunar | `modules/tools/live-tools.nix` | 图形文件管理器 |
+| FeatherPad | `modules/tools/live-tools.nix` | 轻量级 Qt 纯文本编辑器，适合快速查看和编辑普通文本及配置文件 |
 | Yazi | `home/default.nix` | TUI 文件管理器 |
 | xwayland-satellite | `modules/desktop/niri.nix` | 提供 Niri 的 XWayland 应用兼容 |
 | xdg-desktop-portal-gtk | `modules/desktop/niri.nix` | 文件选择器等通用桌面 Portal |

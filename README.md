@@ -115,6 +115,7 @@ home/niri/config.kdl           Niri 键位与启动项
 | Yazi | 终端文件管理器 |
 | Waterfox | Web 浏览器（保留自带的Firefox） |
 | GNOME Calculator | 计算器 |
+| FeatherPad | 轻量级图形文本编辑器 |
 | wdisplays | 使用 wlr-output-management 协议调整当前会话的显示器布局 |
 
 桌面辅助组件：
@@ -285,7 +286,7 @@ home/niri/config.kdl           Niri 键位与启动项
 | 卷标 | 文件系统 | UUID | 挂载点 |
 |---|---|---|---|
 | HOME | ext4 | `53fdb4c5-0702-4ccf-b25c-ba6c8c9f1bb8` | `/home` |
-| SHARED | NTFS3 | `6E2251F456626BE6` | `/shared` |
+| SHARED | NTFS3 | `6E2251F456626BE6` | `/data` |
 
 Live 用户固定为 UID 1000、主组 GID 100（`users`），与 HOME 分区中的文件所有权一致。HOME 在 Home Manager 激活和 greetd 图形登录之前尝试挂载；SHARED 也在图形会话启动前尝试挂载。两个分区均为可选设备，未连接时系统仍可启动并使用 Live 环境的临时家目录。重新格式化任一分区后，需要同步更新 `modules/core/persistent-storage.nix` 中的 UUID。
 

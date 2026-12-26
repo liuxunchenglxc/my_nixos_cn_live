@@ -1,4 +1,65 @@
 { config, pkgs, ... }:
+let
+  niriTouchpadToggle = pkgs.writeShellScriptBin "niri-toggle-touchpad" ''
+    set -euo pipefail
+
+    runtime_dir="''${XDG_RUNTIME_DIR:?}/niri-touchpad-toggle"
+    ${pkgs.coreutils}/bin/mkdir -p "$runtime_dir"
+
+    # Serialize repeated key presses so state and config cannot race.
+    exec 9>"$runtime_dir/touchpad-toggle.lock"
+    ${pkgs.util-linux}/bin/flock -x 9
+
+    state_file="$runtime_dir/touchpad-state"
+    config_file="$runtime_dir/touchpad-config.kdl"
+    tmp_file="$runtime_dir/touchpad-config.$BASHPID.tmp"
+    state_tmp="$runtime_dir/touchpad-state.$BASHPID.tmp"
+    cleanup() {
+      ${pkgs.coreutils}/bin/rm -f "$tmp_file" "$state_tmp"
+    }
+    trap cleanup EXIT
+
+    current_state=enabled
+    if [ -r "$state_file" ]; then
+      IFS= read -r current_state < "$state_file" || true
+    fi
+
+    case "$current_state" in
+      enabled)
+        next_state=disabled
+        ${pkgs.gawk}/bin/awk '
+          /^[[:space:]]*touchpad[[:space:]]*\{$/ {
+            print
+            print "    off"
+            found++
+            next
+          }
+          { print }
+          END {
+            if (found != 1) exit 1
+          }
+        ' ${../../home/niri/config.kdl} > "$tmp_file"
+        ;;
+      disabled)
+        next_state=enabled
+        ${pkgs.coreutils}/bin/cp ${../../home/niri/config.kdl} "$tmp_file"
+        ;;
+      *)
+        printf '无效的触摸板状态：%s\n' "$current_state" >&2
+        exit 1
+        ;;
+    esac
+
+    ${pkgs.niri}/bin/niri validate --config "$tmp_file"
+    ${pkgs.coreutils}/bin/mv -f "$tmp_file" "$config_file"
+    ${pkgs.niri}/bin/niri msg action load-config-file --path "$config_file"
+
+    printf '%s\n' "$next_state" > "$state_tmp"
+    ${pkgs.coreutils}/bin/mv -f "$state_tmp" "$state_file"
+    trap - EXIT
+    cleanup
+  '';
+in
 {
   # Enable Qt 5/6 plugin discovery and provide a consistent dark widget style.
   qt = {
@@ -85,6 +146,7 @@
   };
 
   environment.systemPackages = with pkgs; [
+    niriTouchpadToggle
     xwayland-satellite
     swaylock
     swayidle

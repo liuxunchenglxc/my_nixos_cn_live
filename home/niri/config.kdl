@@ -99,6 +99,16 @@ binds {
   XF86MonBrightnessUp hotkey-overlay-title="提高屏幕亮度" { spawn-sh "noctalia msg brightness-up"; }
   XF86MonBrightnessDown hotkey-overlay-title="降低屏幕亮度" { spawn-sh "noctalia msg brightness-down"; }
 
+  // ROG 笔记本专用按键
+  XF86Launch1 hotkey-overlay-title="打开 ROG 控制中心" { spawn "rog-control-center"; }
+  XF86Launch3 hotkey-overlay-title="切换键盘灯效" { spawn "asusctl" "aura" "effect" "--next-mode"; }
+  XF86Launch4 hotkey-overlay-title="切换性能模式" { spawn "asusctl" "profile" "next"; }
+  XF86TouchpadToggle hotkey-overlay-title="切换触摸板" { spawn "niri-toggle-touchpad"; }
+
+  // 截图与显示器管理
+  Mod+Shift+S hotkey-overlay-title="区域截图" { screenshot; }
+  Mod+P hotkey-overlay-title="显示器布局设置" { spawn "wdisplays"; }
+
   // 以下为 Niri 26.04 默认快捷键的本地复现版本。
   // 已配置的自定义按键优先保留；其余默认动作保持原有语义，说明统一使用中文。
   // 终端和启动器沿用当前系统中的 Kitty 与 Noctalia。

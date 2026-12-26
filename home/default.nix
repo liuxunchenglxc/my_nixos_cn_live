@@ -54,8 +54,8 @@ let
 
     state_file="$runtime_dir/touchpad-state"
     config_file="$runtime_dir/touchpad-config.kdl"
-    tmp_file="$runtime_dir/touchpad-config.$.tmp"
-    state_tmp="$runtime_dir/touchpad-state.$.tmp"
+    tmp_file="$runtime_dir/touchpad-config.$BASHPID.tmp"
+    state_tmp="$runtime_dir/touchpad-state.$BASHPID.tmp"
     cleanup() {
       ${pkgs.coreutils}/bin/rm -f "$tmp_file" "$state_tmp"
     }

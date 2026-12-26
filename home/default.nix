@@ -100,6 +100,9 @@ if not interface_found:
 path.write_text("\n".join(result) + "\n", encoding="utf-8")
 PY
   '';
+
+  # Extract the default shortcuts from the same Niri package used by the system.
+  niriDefaultBinds = import ./niri/default-binds.nix { inherit pkgs; };
 in
 {
   imports = [
@@ -164,6 +167,7 @@ in
   programs.fzf.enable = true;
   programs.bat.enable = true;
 
+  xdg.configFile."niri/default-binds.kdl".source = niriDefaultBinds;
   xdg.configFile."niri/config.kdl".source = ./niri/config.kdl;
 
   # Fcitx5 updates this profile. Keep it writable instead of symlinking it

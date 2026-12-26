@@ -101,8 +101,6 @@ path.write_text("\n".join(result) + "\n", encoding="utf-8")
 PY
   '';
 
-  # Extract the default shortcuts from the same Niri package used by the system.
-  niriDefaultBinds = import ./niri/default-binds.nix { inherit pkgs; };
 in
 {
   imports = [
@@ -169,10 +167,7 @@ in
 
   # Niri resolves includes relative to the config file; use the absolute store path
   # so this continues to work when Home Manager links config.kdl into the home.
-  xdg.configFile."niri/config.kdl".text = ''
-    include "${niriDefaultBinds}"
-    ${builtins.readFile ./niri/config.kdl}
-  '';
+  xdg.configFile."niri/config.kdl".source = ./niri/config.kdl;
 
   # Fcitx5 updates this profile. Keep it writable instead of symlinking it
   # into the read-only Nix store. Do not overwrite an existing user profile.
@@ -236,6 +231,7 @@ in
     ripgrep
     fastfetch
     jq
+    playerctl
 
     # LaTeX
     texliveFull

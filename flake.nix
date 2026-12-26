@@ -75,7 +75,6 @@
     let
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; };
-      niriDefaultBinds = import ./home/niri/default-binds.nix { inherit pkgs; };
       mkLive = { asusSupport ? false }:
         nixpkgs.lib.nixosSystem {
           inherit system;
@@ -106,11 +105,9 @@
       checks.${system}.niri-config = pkgs.runCommand "niri-config-validated" {
         nativeBuildInputs = [ pkgs.niri ];
       } ''
+        niri validate --config ${./home/niri/config.kdl}
         mkdir -p "$out"
-        printf 'include "%s"\n' "${niriDefaultBinds}" > "$out/config.kdl"
-        cat ${./home/niri/config.kdl} >> "$out/config.kdl"
-        niri validate --config "$out/config.kdl"
-        echo "Niri config syntax and default bind merge are valid" > "$out/result"
+        echo "Niri config syntax is valid" > "$out/result"
       '';
 
       packages.${system} = {

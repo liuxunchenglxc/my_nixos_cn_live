@@ -45,7 +45,7 @@ let
   niriTouchpadToggle = pkgs.writeShellScriptBin "niri-toggle-touchpad" ''
     set -euo pipefail
 
-    runtime_dir="''${XDG_RUNTIME_DIR:?}/niri"
+    runtime_dir="''${XDG_RUNTIME_DIR:?}/niri-touchpad-toggle"
     ${pkgs.coreutils}/bin/mkdir -p "$runtime_dir"
 
     # Serialize repeated key presses so state and config cannot race.

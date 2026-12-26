@@ -106,6 +106,7 @@
       checks.${system}.niri-config = pkgs.runCommand "niri-config-validated" {
         nativeBuildInputs = [ pkgs.niri ];
       } ''
+        mkdir -p "$out"
         printf 'include "%s"\n' "${niriDefaultBinds}" > "$out/config.kdl"
         cat ${./home/niri/config.kdl} >> "$out/config.kdl"
         niri validate --config "$out/config.kdl"

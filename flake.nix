@@ -106,10 +106,9 @@
       checks.${system}.niri-config = pkgs.runCommand "niri-config-validated" {
         nativeBuildInputs = [ pkgs.niri ];
       } ''
-        mkdir -p "$out/config"
-        cp ${./home/niri/config.kdl} "$out/config/config.kdl"
-        ln -s ${niriDefaultBinds} "$out/config/default-binds.kdl"
-        niri validate --config "$out/config/config.kdl"
+        printf 'include "%s"\n' "${niriDefaultBinds}" > "$out/config.kdl"
+        cat ${./home/niri/config.kdl} >> "$out/config.kdl"
+        niri validate --config "$out/config.kdl"
         echo "Niri config syntax and default bind merge are valid" > "$out/result"
       '';
 

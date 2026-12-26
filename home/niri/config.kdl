@@ -1,8 +1,5 @@
 // Niri + Noctalia configuration.
 // Keys and IPC calls follow the upstream Noctalia Niri integration guide.
-// Load the package's default binds first; local bindings below override conflicts.
-include "default-binds.kdl"
-
 // Use an explicit scale instead of Niri's automatically selected default.
 output "eDP-1" {
   scale 1.5

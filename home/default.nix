@@ -160,6 +160,29 @@ in
   programs.fish.enable = true;
   programs.starship.enable = true;
   programs.git.enable = true;
+
+  # Home Manager normally links ~/.config/git/config into the Nix store.
+  # Git writes global settings to this path, so convert that generated link
+  # into a regular, user-owned file after link generation. Preserve any
+  # existing Git settings while making the file writable by nixos.
+  home.activation.makeGitConfigWritable = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+    cfg="$HOME/.config/git/config"
+    if [ -L "$cfg" ]; then
+      $DRY_RUN_CMD mkdir -p "$(dirname "$cfg")"
+      tmp="$cfg.migrate.$BASHPID"
+      $DRY_RUN_CMD cp -L "$cfg" "$tmp"
+      $DRY_RUN_CMD rm -f "$cfg"
+      $DRY_RUN_CMD mv "$tmp" "$cfg"
+    fi
+    if [ ! -e "$cfg" ]; then
+      $DRY_RUN_CMD mkdir -p "$(dirname "$cfg")"
+      $DRY_RUN_CMD touch "$cfg"
+    fi
+    if [ -e "$cfg" ] && [ ! -L "$cfg" ]; then
+      $DRY_RUN_CMD chmod u+rw "$cfg"
+    fi
+  '';
+
   programs.yazi.enable = true;
   programs.btop.enable = true;
   programs.fzf.enable = true;

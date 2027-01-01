@@ -1,0 +1,165 @@
+name: Weekly Fresh Lock ISO Build
+
+"on":
+  workflow_dispatch:
+
+concurrency:
+  group: nixos-cn-live-weekly-fresh-lock
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Resolve latest inputs and build ROG ISO
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    outputs:
+      lock_date: ${{ steps.lock.outputs.lock_date }}
+      lock_sha256: ${{ steps.lock.outputs.lock_sha256 }}
+    steps:
+      - name: Check out latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Free disk space for NixOS closure
+        shell: bash
+        run: |
+          set -euo pipefail
+          df -h /
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /usr/local/share/boost \
+            /usr/local/share/chromium \
+            /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/powershell
+          df -h /
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+            substituters = https://cache.nixos.org https://noctalia.cachix.org
+            trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4=
+            max-jobs = auto
+            cores = 0
+
+      - name: Resolve a completely fresh Flake lock
+        id: lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          nix --version
+
+          # main deliberately does not track flake.lock. Remove any stray copy
+          # and force Nix to refresh every input from its upstream reference.
+          rm -f flake.lock
+          nix flake lock --refresh
+          test -s flake.lock
+          jq -e '(.root | type == "string") and (.nodes[.root] | type == "object")' flake.lock >/dev/null
+
+          # Flakes build from the Git source snapshot. Stage the ignored lock so
+          # the build sees precisely the lock resolved in this job.
+          git add -f flake.lock
+
+          lock_date="$(TZ=Asia/Singapore date +%Y%m%d)"
+          lock_sha256="$(sha256sum flake.lock | awk '{print $1}')"
+          echo "lock_date=$lock_date" >> "$GITHUB_OUTPUT"
+          echo "lock_sha256=$lock_sha256" >> "$GITHUB_OUTPUT"
+          echo "Fresh lock: flake-locks/$lock_date.lock"
+          echo "SHA256: $lock_sha256"
+          nix flake metadata --json --no-update-lock-file --no-write-lock-file >/dev/null
+
+      - name: Evaluate ROG ISO derivation
+        run: nix eval --raw .#nixosConfigurations.cnLiveRog.config.system.build.isoImage.drvPath
+
+      - name: Build ROG ISO with the fresh lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          nix build .#iso-rog --show-trace -L --out-link result
+          test -d result/iso
+          mapfile -t images < <(find -L result/iso -maxdepth 1 -type f -name '*.iso' -print)
+          if [[ ${#images[@]} -ne 1 ]]; then
+            printf 'Expected exactly one ISO, found %s\n' "${#images[@]}" >&2
+            find -L result -maxdepth 3 -type f -print >&2
+            exit 1
+          fi
+          echo "ISO build succeeded: ${images[0]}"
+          test -s "${images[0]}"
+          if [[ "$(sha256sum flake.lock | awk '{print $1}')" != "${{ steps.lock.outputs.lock_sha256 }}" ]]; then
+            echo "flake.lock changed during the build; refusing to publish it." >&2
+            exit 1
+          fi
+
+      - name: Upload fresh lock only after successful ISO build
+        if: success()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: weekly-flake-lock-${{ steps.lock.outputs.lock_date }}
+          path: flake.lock
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+
+  publish-lock:
+    name: Commit validated dated lock to main
+    if: needs.build.result == 'success' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Check out latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download the lock validated by the ISO build
+        uses: actions/download-artifact@v7
+        with:
+          name: weekly-flake-lock-${{ needs.build.outputs.lock_date }}
+          path: "$RUNNER_TEMP/weekly-lock"
+
+      - name: Commit dated lock without overwriting history
+        shell: bash
+        env:
+          LOCK_DATE: ${{ needs.build.outputs.lock_date }}
+          EXPECTED_SHA256: ${{ needs.build.outputs.lock_sha256 }}
+        run: |
+          set -euo pipefail
+          lock_path="flake-locks/$LOCK_DATE.lock"
+          source_lock="$RUNNER_TEMP/weekly-lock/flake.lock"
+          test -s "$source_lock"
+          actual_sha256="$(sha256sum "$source_lock" | awk '{print $1}')"
+          [[ "$actual_sha256" == "$EXPECTED_SHA256" ]]
+
+          mkdir -p flake-locks
+          if [[ -e "$lock_path" ]]; then
+            if cmp -s "$source_lock" "$lock_path"; then
+              echo "$lock_path already exists with identical contents; nothing to commit."
+              exit 0
+            fi
+            echo "Refusing to overwrite existing dated snapshot: $lock_path" >&2
+            echo "The ISO built successfully, but this date already has a different lock." >&2
+            exit 1
+          fi
+
+          install -m 0644 "$source_lock" "$lock_path"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$lock_path"
+          git commit -m "Add validated Flake lock snapshot $LOCK_DATE [ci skip]"
+          git push origin HEAD:main

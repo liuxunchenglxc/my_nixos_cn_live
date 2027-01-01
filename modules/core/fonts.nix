@@ -33,6 +33,24 @@
         monospace = [ "JetBrainsMono Nerd Font" "Sarasa Mono SC" "Noto Sans Mono CJK SC" ];
         emoji = [ "Noto Color Emoji" ];
       };
+
+      # Keep JetBrainsMono for Latin code, but prefer Sarasa for Chinese
+      # whenever an application requests the generic monospace family.
+      # This is particularly important for Waterfox, whose code blocks use
+      # the browser's monospace font setting.
+      localConf = ''
+        <match target="pattern">
+          <test name="family" qual="any">
+            <string>monospace</string>
+          </test>
+          <test name="lang" compare="contains">
+            <string>zh</string>
+          </test>
+          <edit name="family" mode="prepend" binding="strong">
+            <string>Sarasa Mono SC</string>
+          </edit>
+        </match>
+      '';
     };
   };
 
